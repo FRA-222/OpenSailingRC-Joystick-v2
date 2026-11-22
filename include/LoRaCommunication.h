@@ -20,7 +20,8 @@
 #define LORA_COMMUNICATION_H
 
 #include <Arduino.h>
-#include <M5_LoRa_E220_JP.h>
+#include "LoRaRadio.h"    // interface pilote, LoRaAirRate
+#include "E220Radio.h"    // pilote E220 (switch M0/M1, LORA_NOISE_DIAG, LORA_UART_BAUD)
 #include "CommandManager.h"
 #include "ICommunication.h"
 #include "HardwareConfig.h"   // LORA_RX_PIN / LORA_TX_PIN selon le matériel
@@ -30,32 +31,15 @@
 // Forward declaration
 class DisplayManager;
 
-// LoRa E220 module uses UART communication (Serial2), brochage dans HardwareConfig.h.
-//
-// IMPORTANT: M0/M1 pins sur le module M5Stack LoRa E220-JP
-// sont contrôlées par un SWITCH sur le module:
-// - Pour CONFIG: Switch sur ON (M0=HIGH, M1=HIGH)
-// - Pour NORMAL: Switch sur OFF (M0=LOW, M1=LOW)
-//
-// CONFIGURATION DU MODE DE DÉMARRAGE
-// Décommentez UNE SEULE des deux lignes suivantes:
-#define LORA_MODE_NORMAL          // Mode normal (transmission/réception) - À UTILISER EN PRODUCTION
-//#define LORA_MODE_CONFIGURATION   // Mode configuration (première fois ou changement de paramètres)
-//
-// Si votre module n'a pas de switch, décommentez LORA_USE_SOFTWARE_M0M1
-// et connectez M0/M1 aux GPIOs indiqués ci-dessous
-//
-// #define LORA_USE_SOFTWARE_M0M1  // Décommentez si M0/M1 sont connectés aux GPIOs
-
-// Les pins UART (LORA_RX_PIN / LORA_TX_PIN) et M0/M1/AUX sont définies par
-// matériel dans HardwareConfig.h (v1 AtomS3 : G1/G2 ; v2 Core2 : Port B G36/G26).
+// Tout ce qui dépend du module (E220 : switch M0/M1, registres, bruit ambiant)
+// est dans le pilote : E220Radio.h. Brochage UART dans HardwareConfig.h.
 
 // Maximum number of manageable buoys
 #define MAX_BUOYS 8
 
 // ── Instrument de bilan de liaison (essais de portée) ────────────────────────
 // Valeur sentinelle : le RSSI de bruit ambiant n'a pas pu être lu.
-#define LINK_NOISE_UNKNOWN (-32768)
+#define LINK_NOISE_UNKNOWN LORA_NOISE_UNKNOWN
 
 // Relire le bruit ambiant à chaque bilan, et pas seulement au démarrage.
 //
@@ -71,72 +55,10 @@ class DisplayManager;
 // en sachant que le taux de réception affiché devient alors pessimiste.
 #define LINK_POLL_NOISE 0
 
-// ── Diagnostic de bruit (§ scanChannelNoise / logNoiseProfile) ───────────────
-// Passer à 1, flasher, lire la trace au démarrage, repasser à 0.
-//
-// Le diagnostic tourne AVANT tout trafic et monopolise l'UART du module : il
-// n'a pas sa place dans un firmware d'exploitation. Le déclencher au démarrage
-// plutôt que par un bouton est délibéré — on veut relever le bruit dans des
-// conditions qu'on fait varier (USB branché/débranché, écran allumé/éteint,
-// WiFi actif/coupé), et un redémarrage est justement la façon la plus simple
-// de repartir d'un état propre entre deux relevés.
-#define LORA_NOISE_DIAG 0
-
-// Plage de canaux balayée par le scan. En 433, f = 410,125 + canal (MHz).
-//
-// ⚠️ ÉCOUTER n'est pas ÉMETTRE. Le balayage large est légitime en réception —
-// il sert à voir la FORME du profil de bruit, ce qui distingue une pollution
-// propre (profil plat) d'une interférence externe (profil bosselé). Mais la
-// bande ISM 433 utilisable en émission ne va que de 433,05 à 434,79 MHz, soit
-// les canaux 23 et 24 UNIQUEMENT. Voir logNoiseProfile() et GATEWAY_DESIGN §5.3.
-#define LORA_SCAN_CH_MIN 0
-#define LORA_SCAN_CH_MAX 83
-
-// Canaux réellement exploitables en émission dans la bande ISM 433 MHz.
-#define LORA_ISM433_CH_MIN 23   // 433,125 MHz — canal en service
-#define LORA_ISM433_CH_MAX 24   // 434,125 MHz — le seul canal de repli
-
-// ── Bandes LoRa supportées ───────────────────────────────────────────────────
-// Le même module E220 (et la même bibliothèque) est utilisé dans les deux cas :
-// seule la configuration radio change. La fréquence n'est PAS détectable par
-// logiciel, c'est donc le mode de communication (CommMode::LORA_920 / LORA_433)
-// qui détermine la bande, et le switch M0/M1 du module qui gère sa
-// configuration. Les deux extrémités (joystick et bouée) doivent être réglées
-// sur la même bande, sinon la liaison est silencieusement inexistante.
-enum class LoRaBand {
-    BAND_920,   ///< Module E220-900T22S(JP) : F = 920.6 + canal * 0.2 MHz
-    BAND_433    ///< Module E220-400T22S     : F = 410.125 + canal * 1 MHz
-};
-
-/**
- * @brief Débit air du lien LoRa, indépendant de la bande
- *
- * Niveaux ordonnés du plus lent (portée maxi) au plus rapide (portée mini).
- * Chaque cran divise environ par deux le temps d'antenne et coûte environ 3 dB
- * de sensibilité.
- *
- * IMPORTANT : doit être IDENTIQUE côté bouée (constante LORA_AIR_RATE de
- * BuoyConfiguration.cpp). Un désaccord ne produit aucune erreur, seulement un
- * silence total.
- *
- * Correspondance approximative (BW125 sauf mention) :
- *   AIR_2400   SF9    ~1.8 kbps   sensibilité ~ -129 dBm
- *   AIR_4800   SF8    ~3.1 kbps               ~ -126 dBm
- *   AIR_9600   SF7    ~5.5 kbps               ~ -124 dBm
- *   AIR_19200  SF6    ~9.4 kbps               ~ -121 dBm
- *   AIR_38400  SF5   ~15.6 kbps               ~ -118 dBm
- *   AIR_62500  SF5/BW500 ~62.5 kbps           ~ -112 dBm
- *
- * SF5 est le plancher de la famille LoRa : il n'existe ni SF4 ni SF3.
- */
-enum class LoRaAirRate {
-    AIR_2400,   ///< Le plus lent, portée maximale (réglage historique)
-    AIR_4800,
-    AIR_9600,   ///< Visé par le protocole passerelle (GATEWAY_DESIGN.md)
-    AIR_19200,
-    AIR_38400,
-    AIR_62500   ///< Le plus rapide, portée minimale
-};
+// LORA_NOISE_DIAG, plage du scan de bruit et canaux ISM 433 : voir E220Radio.h.
+// LoRaAirRate : voir LoRaRadio.h. La bande est un code LORA_BAND_CODE_*
+// (LoRaBandProfiles.h) : elle n'est pas détectable par logiciel et doit
+// correspondre au module branché, des deux côtés de la liaison.
 
 // LoRa E220 configuration
 // Le canal et la puissance viennent des préférences (JoystickPreferences), et
@@ -146,11 +68,7 @@ enum class LoRaAirRate {
 #define LORA_ADDRESS_H 0x00         // High byte of address
 #define LORA_ADDRESS_L 0x07         // Low byte of address (Joystick) - Modifié pour correspondre à la Bouée
 #define LORA_NETID 0x00             // Network ID
-// UART hôte <-> module en mode normal (GATEWAY_DESIGN.md §5.1 point 2). Le mode
-// configuration reste à CONFIG_MODE_BAUD (9600, imposé par le module). Identique
-// bouée / joystick / passerelle : un module encore à 9600 dans son registre
-// reste muet — refaire un démarrage switch M0/M1 ON après ce changement.
-#define LORA_UART_BAUD 115200
+// LORA_UART_BAUD : voir E220Radio.h.
 
 /**
  * @brief Buoy state structure (received via LoRa)
@@ -279,12 +197,12 @@ class LoRaCommunication : public ICommunication {
 public:
     /**
      * @brief Constructor
-     * @param band Radio band of the plugged module (default: 920 MHz)
+     * @param band Radio band code of the plugged module (LORA_BAND_CODE_*)
      *
      * The band cannot be probed at runtime: it must match the module actually
      * connected, hence the explicit choice through CommMode in main.cpp.
      */
-    explicit LoRaCommunication(LoRaBand band = LoRaBand::BAND_920,
+    explicit LoRaCommunication(uint8_t band = LORA_BAND_CODE_920,
                                LoRaAirRate airRate = LoRaAirRate::AIR_2400);
 
     /**
@@ -340,12 +258,12 @@ public:
 
     /**
      * @brief Set the radio band before begin()
-     * @param band Band of the plugged module
+     * @param band Band code of the plugged module (LORA_BAND_CODE_*)
      *
      * Has no effect once begin() has run: the configuration is pushed to the
      * module during initialization.
      */
-    void setBand(LoRaBand band);
+    void setBand(uint8_t band);
 
     /**
      * @brief Set the channel and the transmitting power before begin()
@@ -372,41 +290,6 @@ public:
      */
     float getFrequencyMHz() const;
 
-    /**
-     * @brief Get the transmitting power register value for the current band
-     *
-     * ATTENTION : l'énumération TX_POWER_* de la bibliothèque est étiquetée pour
-     * le variant JP. Le champ fait 2 bits dans REG1 et sa table de correspondance
-     * dépend de la bande :
-     *   - E220-900T22S(JP) : 0b00 = 13 dBm (maxi ARIB), 0b01 = 12, 0b10 = 7, 0b11 = 0
-     *   - E220-400T22S     : 0b00 = 22 dBm, 0b01 = 17, 0b10 = 13, 0b11 = 10 dBm
-     * La valeur est donc déduite de la puissance en dBm par le profil de bande
-     * (LoRaBandProfiles.h), jamais écrite en dur. 22 dBm en 433 dépasse la
-     * limite européenne de 10 mW : le choix se fait dans le menu de configuration.
-     */
-    uint8_t getTxPower() const;
-
-    /**
-     * @brief Get the "air data rate" field (REG0) for the current band
-     *
-     * PIÈGE : le registre REG0 n'a PAS la même structure selon la variante.
-     *   - E220-900T22S(JP) : bits[4:0] encodent le couple SF/BW (firmware JP
-     *     spécifique). BW125K_SF9 = 0b10000 = 1758 bps.
-     *   - E220-400T22S (et toute la famille EBYTE standard) :
-     *       bits[4:3] = parité UART (00 = 8N1)
-     *       bits[2:0] = débit air (0b010 = 2.4 kbps = SF9/BW125, défaut usine)
-     *
-     * Écrire BW125K_SF9 (0b10000) sur un module 433 met donc les bits de parité
-     * à 0b10, soit 8E1, alors que l'ESP32 continue d'émettre en 8N1 : le module
-     * devient sourd dès la fin de la configuration et plus aucune trame ne
-     * passe. On écrit 0b010 en 433, qui donne 8N1 + 2.4 kbps, soit la même
-     * modulation physique SF9/BW125 que le 920.
-     *
-     * Note de récupération : en mode configuration (switch M0/M1 sur ON) le
-     * module force son UART à 9600 8N1, un module déjà mal configuré reste donc
-     * reprogrammable.
-     */
-    uint8_t getAirDataRate() const;
 
     // ICommunication interface implementation
     bool begin() override;
@@ -457,7 +340,7 @@ public:
     void setDisplayManager(DisplayManager* display);
 
 private:
-    LoRaBand band;                    ///< Radio band of the plugged module
+    uint8_t band;                     ///< Code de bande du module branché (LORA_BAND_CODE_*)
     LoRaAirRate airRate;              ///< Débit air (identique côté bouée)
     uint8_t channel;                  ///< Canal E220 (validé par le profil de bande)
     int8_t txPowerDbm;                ///< Puissance d'émission, dBm (validée par le profil)
@@ -493,86 +376,12 @@ private:
     int16_t  linkNoiseFloor;          ///< RSSI de bruit ambiant (dBm), LINK_NOISE_UNKNOWN si non lu
     uint8_t  linkStatsBuoyId;         ///< Bouée du palier en cours (0xFF = aucun palier ouvert)
 
-    /**
-     * @brief La configuration a-t-elle été réellement écrite dans le module ?
-     *
-     * `InitLoRaSetting()` ne réussit qu'en mode configuration (switch M0/M1 sur
-     * ON). Sur un démarrage normal elle échoue, et le module **conserve la
-     * configuration qu'il avait en mémoire** — qui peut différer de celle que
-     * le firmware vient d'afficher. Un débit air discordant coupe alors la
-     * liaison sans le moindre message d'erreur (GATEWAY_DESIGN.md §5.1).
-     *
-     * Le drapeau ne sert qu'au constat de démarrage : marquer chaque ligne de
-     * bilan aurait ajouté une réserve permanente — les campagnes tournant
-     * switch OFF — donc illisible à force d'être toujours présente.
-     */
-    bool configApplied = false;
 
     /** @brief Accumule un échantillon RSSI pour le bilan périodique */
     void noteLinkSample(int16_t rssi);
 
-    /**
-     * @brief Lit le RSSI de bruit ambiant du module (commande C0 C1 C2 C3)
-     *
-     * Seule grandeur du E220 qui approche le SNR : le bruit ambiant permet de
-     * calculer un rapport signal/bruit ≈ RSSI_paquet − RSSI_bruit, là où la
-     * « marge » d'une version précédente comparait le RSSI à la sensibilité de
-     * datasheet — comparaison sans objet, puisque le RSSI plafonne au bruit.
-     *
-     * ⚠️ Consomme la réponse sur le MÊME UART que les trames de données. À
-     * n'appeler que lorsque le lien est silencieux : cette fonction est appelée
-     * une fois en fin de begin(), avant tout trafic. Voir LINK_POLL_NOISE.
-     *
-     * ⚠️⚠️ **NE JAMAIS APPELER EN MODE CONFIGURATION** (M0=M1=1). En mode
-     * normal, `C0 C1 C2 C3` est la commande documentée de lecture du RSSI. En
-     * mode configuration, `C0` est au contraire le code d'**écriture de
-     * registres**, et les trois octets suivants sont lus comme adresse,
-     * longueur et donnée : on enverrait une écriture malformée au module.
-     * L'appelant doit garantir le mode normal — voir la garde dans begin().
-     *
-     * @return RSSI de bruit en dBm, ou LINK_NOISE_UNKNOWN si la lecture échoue
-     */
-    int16_t readAmbientNoiseRssi();
-
-    /**
-     * @brief Profil de bruit sur le canal courant — toujours disponible
-     *
-     * Lit le bruit ambiant N fois et affiche min / médiane / max / dispersion.
-     * C'est le relevé qui répond à la première question du diagnostic : **la
-     * valeur bouge-t-elle ?** Un vrai plancher de bruit varie de quelques dB
-     * d'un échantillon à l'autre ; un plancher de *lecture* du module reste
-     * figé, et il n'y a alors aucun décibel à récupérer.
-     *
-     * Ne nécessite aucun changement de canal, donc fonctionne switch M0/M1 en
-     * position normale — contrairement à scanChannelNoise().
-     */
-    void logNoiseProfile(uint32_t sampleCount);
-
-    /**
-     * @brief Balayage du bruit ambiant canal par canal
-     *
-     * Le diagnostic qui commande tout le reste : la **forme** du profil dit
-     * d'où vient le bruit.
-     *   - profil plat sur toute la plage → bruit large bande, donc pollution
-     *     propre à la carte (découpage, horloges, écran, câble USB) ; changer
-     *     de canal ne servirait à rien ;
-     *   - profil bosselé, avec des canaux nettement plus calmes → interférence
-     *     externe.
-     *
-     * ⚠️ Exige LORA_USE_SOFTWARE_M0M1 : changer de canal impose de passer le
-     * module en mode configuration (M0=M1=1) puis de revenir en mode normal
-     * (M0=M1=0) pour lire le bruit. Avec un switch mécanique, la séquence n'est
-     * pas automatisable ; la fonction le signale et se replie sur
-     * logNoiseProfile().
-     */
-    void scanChannelNoise(uint8_t chFrom, uint8_t chTo);
-
-#ifdef LORA_USE_SOFTWARE_M0M1
-    /** @brief Bascule le module sur un canal, le temps d'un relevé de bruit */
-    bool applyScanChannel(uint8_t ch);
-#endif
-    LoRa_E220_JP lora;                ///< LoRa E220 module instance
-    LoRaConfigItem_t loraConfig;      ///< LoRa configuration structure
+    E220Radio e220;                   ///< Pilote des modules E220 (433 / 920)
+    LoRaRadio* radio;                 ///< Pilote du module branché (choisi par la bande)
     BuoyInfoLora buoys[MAX_BUOYS];    ///< Array of buoy information
     uint8_t buoyCount;                ///< Number of registered buoys
     bool newDataAvailable;            ///< New data flag

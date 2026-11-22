@@ -50,7 +50,7 @@
 JoystickManager joystick;
 ESPNowCommunication espNow;
 // Bande, canal et puissance réglés dans setup() d'après les préférences
-LoRaCommunication lora(LoRaBand::BAND_433, LORA_AIR_RATE);
+LoRaCommunication lora(LORA_BAND_CODE_433, LORA_AIR_RATE);
 SetupMenu setupMenu(joystick);
 
 // Configuration de communication en service (préférences NVS, lues au démarrage)
@@ -176,7 +176,7 @@ void setup() {
         cmdManager = &cmdManagerLora;
         display = &displayLora;
         lora.setDisplayManager(display);
-        lora.setBand(commMode == CommMode::LORA_920 ? LoRaBand::BAND_920 : LoRaBand::BAND_433);
+        lora.setBand(activeSettings.loraBand);
         lora.setRadioSettings(activeSettings.loraChannel, activeSettings.loraPowerDbm);
     }
     

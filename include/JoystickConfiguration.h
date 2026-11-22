@@ -46,7 +46,7 @@
 
 #include <stdint.h>
 #include "CommunicationConfig.h"
-#include "LoRaCommunication.h"   // LoRaBand, LoRaAirRate
+#include "LoRaCommunication.h"   // LoRaAirRate
 
 // ============================================================================
 // MATÉRIEL — fixé par l'environnement PlatformIO (-DJOYSTICK_HW=1 ou 2)
