@@ -62,11 +62,20 @@ class LoRaRadio {
 
 ## Étape B — Bouée, puis Étape C — Ground Station
 
-Même schéma, en recopiant tels quels `LoRaRadio.h`, `E220Radio.*`, `Rak3172Radio.*` et `LoRaBandProfiles.h` :
+Même schéma, en recopiant tels quels `LoRaRadio.h`, `Rak3172Radio.*` et `LoRaBandProfiles.h`. `E220Radio.*` n'est finalement **pas** une copie : la bouée et la passerelle ont chacune le leur, qui reprend leur ancien code E220 tel quel (lecture du bruit sur 6 octets, traces, test de présence propres à chacun). La bouée a reçu `Logger::logf`, utilisé par le pilote RAK3172.
 - **Bouée** : `tLoRaBand` reçoit `LORA_BAND_868`. `LoRaDataLinkManagement` passe par `LoRaRadio` sur Serial1 (Port E 19/27, toujours exclusif avec le LTE). Le menu MAINTENANCE *Communication* propose 868.
 - **Passerelle** : `LoRaManager` passe par `LoRaRadio`. `readAmbientNoise` / topic `noise` seulement en E220. Le menu de démarrage propose 868.
 
 Tant qu'une étape n'est pas faite, la copie de `LoRaBandProfiles.h` de ce dépôt reste l'ancienne : on ne propose pas le 868 dans un firmware qui ne sait pas le piloter.
+
+## État — option terminée le 26/11/2026
+
+| Étape | Dépôt | État |
+|---|---|---|
+| A.1 refactor E220 / `LoRaRadio` | Joystick-v2 | validé 433 / 920 sur matériel, commité |
+| A.2–A.6 RAK3172, menu, sniffer, docs | Joystick-v2 | émission validée au sniffer (22/11), réception validée avec la bouée (26/11) |
+| B bouée | Autonomous-GPS-Buoy | joystick ↔ bouée en 868 validé sur matériel (26/11) |
+| C passerelle | OpenSailingRC-GroundStation 1.3.0 | passerelle ↔ bouées en 868 validé sur matériel (26/11) ; voir `GATEWAY_DESIGN.md` §12 |
 
 ## Vérification
 
