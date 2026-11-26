@@ -1,7 +1,7 @@
 # 📘 Notice utilisateur — Buoy-Joystick
 
 **Firmware joystick** : v1.1.0 · **Cible** : bouées OpenSailingRC (Autonomous GPS Buoy)
-**Liaison** : ESP-NOW (par défaut) ou LoRa 920 MHz
+**Liaison** : ESP-NOW (par défaut) ou LoRa 920 / 433 / 868 MHz (868 : Unit M5 LoRaWAN-EU868, choisie dans le menu de configuration)
 
 Cette notice décrit, pour chaque action sur le boîtier, la commande envoyée à la bouée et
 l'effet attendu sur l'automate d'états de la bouée (« Mode général » : Init → Ready →

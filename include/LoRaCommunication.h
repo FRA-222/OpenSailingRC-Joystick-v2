@@ -22,6 +22,7 @@
 #include <Arduino.h>
 #include "LoRaRadio.h"    // interface pilote, LoRaAirRate
 #include "E220Radio.h"    // pilote E220 (switch M0/M1, LORA_NOISE_DIAG, LORA_UART_BAUD)
+#include "Rak3172Radio.h" // pilote RAK3172 868 MHz en P2P
 #include "CommandManager.h"
 #include "ICommunication.h"
 #include "HardwareConfig.h"   // LORA_RX_PIN / LORA_TX_PIN selon le matériel
@@ -381,6 +382,7 @@ private:
     void noteLinkSample(int16_t rssi);
 
     E220Radio e220;                   ///< Pilote des modules E220 (433 / 920)
+    Rak3172Radio rak;                 ///< Pilote du RAK3172 (868)
     LoRaRadio* radio;                 ///< Pilote du module branché (choisi par la bande)
     BuoyInfoLora buoys[MAX_BUOYS];    ///< Array of buoy information
     uint8_t buoyCount;                ///< Number of registered buoys

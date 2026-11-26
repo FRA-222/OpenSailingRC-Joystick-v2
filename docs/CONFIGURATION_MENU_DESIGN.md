@@ -9,7 +9,7 @@ Rendre la configuration de communication du joystick modifiable **sans recompile
 la bouée, et la conserver dans les préférences (NVS) :
 
 - mode de communication : **ESP-NOW** ou **LoRa** ;
-- en LoRa : **bande** (433 / 920, bientôt 868), **puissance**, pour respecter la réglementation
+- en LoRa : **bande** (433 / 920 / 868), **puissance**, pour respecter la réglementation
   de chaque pays, et **canal** ;
 - écoute ESP-NOW passive en mode LoRa (`JOYSTICK_ESPNOW_PASSIVE`, aujourd'hui fixée à 0).
 
@@ -162,7 +162,7 @@ rendu s'appuie sur `drawTextField()`, qui redessine sans clignoter.
   | Clé | Contenu | Défaut si absente |
   |---|---|---|
   | `commMode` | ESP-NOW / LoRa | déduit de `DEFAULT_COMM_MODE` |
-  | `loraBand` | 433 / 920 (868 dès que son profil sera confirmé) | déduit de `DEFAULT_COMM_MODE` |
+  | `loraBand` | 920 (0) / 433 (1) / 868 (2) | déduit de `DEFAULT_COMM_MODE` |
   | `loraPwr` | puissance en dBm | réglage actuel de la bande |
   | `loraChan` | canal | canal actuel de la bande |
   | `espnPass` | écoute ESP-NOW en LoRa | `DEFAULT_ESPNOW_PASSIVE` |
@@ -178,6 +178,13 @@ La table `LoRaBandProfile` (fréquence, canaux proposés, correspondance dBm ↔
 exemple `LoRaBandProfiles.h`, sur le modèle de `LoRaProtocol.h`. Les règles
 de validation sont celles de la bouée : valeur ramenée à la plus proche autorisée au changement
 de bande, défaut si la valeur relue est invalide.
+
+Le profil désigne aussi le **module** (`LORA_MODULE_E220` ou `LORA_MODULE_RAK3172`), donc le
+pilote radio : 920 et 433 = E220, 868 = RAK3172 (Unit M5 LoRaWAN-EU868, en P2P). En 868, les
+canaux viennent d'une table (`channelsMHz`) : 0-2 = 868,1 / 868,3 / 868,5 MHz (g1 : 1 %,
+14 dBm), 3 = 869,525 MHz (g3 : 10 %, 27 dBm), par défaut à 22 dBm. Le menu signale en
+avertissement un canal g1 et une puissance supérieure à 14 dBm en g1. Voir
+`LORA_868_RAK3172_DESIGN.md`.
 
 ### 8.3 Après un flash M5Burner
 

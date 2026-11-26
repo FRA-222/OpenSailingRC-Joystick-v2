@@ -101,7 +101,7 @@ static BuoyState convertLoraToState(const BuoyInfoLora& loraInfo);
 static BuoyInfo convertLoraInfoToInfo(const BuoyInfoLora& loraInfo);
 
 LoRaCommunication::LoRaCommunication(uint8_t radioBand, LoRaAirRate radioAirRate)
-    : e220(Serial2, LORA_RX_PIN, LORA_TX_PIN), radio(&e220) {
+    : e220(Serial2, LORA_RX_PIN, LORA_TX_PIN), rak(Serial2, LORA_RX_PIN, LORA_TX_PIN), radio(&e220) {
     band = loRaBandProfile(radioBand) ? radioBand : LORA_BAND_CODE_920;
     airRate = radioAirRate;
     channel = loRaBandProfile(bandCode())->defaultChannel;
@@ -312,6 +312,14 @@ void LoRaCommunication::logLinkQuality(uint8_t activeBuoyId) {
                      (unsigned)(linkEmptyStreakMax * (LINK_LOG_INTERVAL / 1000)));
     }
 
+    // Temps d'émission en 868 (limite réglementaire), une fois par minute
+    const float duty = radio->dutyCyclePercent();
+    if (duty >= 0.0f && linkWindows % 12 == 0) {
+        const float limit = (band == LORA_BAND_CODE_868 && channel < LORA_868_CHANNEL_G3) ? 1.0f : 10.0f;
+        Logger::logf("   ⏱️  Temps d'emission joystick : %.2f %% sur l'heure glissante (limite %.0f %%)%s",
+                     duty, limit, duty > limit ? "  ⚠️ DEPASSEMENT" : "");
+    }
+
     linkRxCount = 0;
     linkRssiSum = 0;
     linkRssiMin = 0;
@@ -328,7 +336,8 @@ bool LoRaCommunication::begin() {
     config.powerDbm = txPowerDbm;
     config.airRate = airRate;
 
-    radio = &e220;
+    // Le module ne se détecte pas : c'est la bande choisie dans le menu qui le désigne
+    radio = (loRaBandModule(band) == LORA_MODULE_RAK3172) ? (LoRaRadio*)&rak : (LoRaRadio*)&e220;
     if (!radio->begin(config)) {
         return false;
     }
@@ -799,7 +808,11 @@ static BuoyInfo convertLoraInfoToInfo(const BuoyInfoLora& loraInfo) {
 }
 
 const char* LoRaCommunication::getModeName() const {
-    return (band == LORA_BAND_CODE_433) ? "LoRa 433" : "LoRa 920";
+    switch (band) {
+        case LORA_BAND_CODE_433: return "LoRa 433";
+        case LORA_BAND_CODE_868: return "LoRa 868";
+        default:                 return "LoRa 920";
+    }
 }
 
 void LoRaCommunication::setSelectedBuoy(uint8_t buoyId) {

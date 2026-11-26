@@ -239,13 +239,18 @@ void SetupMenu::formatItem(EntryId id, SetupMenuItem& item) const {
         case ENTRY_BAND:
             snprintf(item.label, sizeof(item.label), "LoRa band");
             snprintf(item.value, sizeof(item.value), "%s", p ? p->name : "?");
-            snprintf(item.detail, sizeof(item.detail), "Must match the module");
+            snprintf(item.detail, sizeof(item.detail), "%s module",
+                     loRaBandModule(draft.loraBand) == LORA_MODULE_RAK3172 ? "RAK3172" : "E220");
             break;
         case ENTRY_POWER:
             snprintf(item.label, sizeof(item.label), "LoRa power");
             snprintf(item.value, sizeof(item.value), "%d dBm", (int)draft.loraPowerDbm);
             if (draft.loraBand == LORA_BAND_CODE_433 && draft.loraPowerDbm > EU_433_LIMIT_DBM) {
                 snprintf(item.detail, sizeof(item.detail), "Over EU 10 dBm limit");
+                item.warning = true;
+            } else if (draft.loraBand == LORA_BAND_CODE_868 && draft.loraChannel < LORA_868_CHANNEL_G3
+                       && draft.loraPowerDbm > LORA_868_G1_MAX_DBM) {
+                snprintf(item.detail, sizeof(item.detail), "Over EU 14 dBm limit");
                 item.warning = true;
             } else {
                 snprintf(item.detail, sizeof(item.detail), "Check local rules");
@@ -254,8 +259,17 @@ void SetupMenu::formatItem(EntryId id, SetupMenuItem& item) const {
         case ENTRY_CHANNEL:
             snprintf(item.label, sizeof(item.label), "LoRa channel");
             snprintf(item.value, sizeof(item.value), "%u", (unsigned)draft.loraChannel);
-            snprintf(item.detail, sizeof(item.detail), "%.3f MHz",
-                     loRaChannelFrequencyMHz(draft.loraBand, draft.loraChannel));
+            if (draft.loraBand == LORA_BAND_CODE_868) {
+                // Temps d'émission autorisé : 10 % en g3, 1 % en g1 (polling trop dense)
+                const bool g3 = (draft.loraChannel >= LORA_868_CHANNEL_G3);
+                snprintf(item.detail, sizeof(item.detail), "%.3f MHz %s",
+                         loRaChannelFrequencyMHz(draft.loraBand, draft.loraChannel),
+                         g3 ? "10% duty" : "1% duty");
+                item.warning = !g3;
+            } else {
+                snprintf(item.detail, sizeof(item.detail), "%.3f MHz",
+                         loRaChannelFrequencyMHz(draft.loraBand, draft.loraChannel));
+            }
             break;
         case ENTRY_ESPNOW:
             snprintf(item.label, sizeof(item.label), "ESP-NOW listen");

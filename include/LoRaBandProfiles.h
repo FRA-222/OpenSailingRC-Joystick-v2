@@ -1,10 +1,10 @@
 /**
  * @file LoRaBandProfiles.h
- * @brief Profils des bandes LoRa E220 : fréquence, canaux proposés, puissances
+ * @brief Profils des bandes LoRa : module, fréquence, canaux proposés, puissances
  * @author Philippe Hubert
  * @date 2026
  *
- * Tout ce qui dépend du module E220 branché, rassemblé en une table. En-tête
+ * Tout ce qui dépend du module branché (E220 ou RAK3172), rassemblé en une table. En-tête
  * pur, sans type du dépôt : il se recopie tel quel dans la bouée et la
  * passerelle (même principe que LoRaProtocol.h). Voir
  * docs/CONFIGURATION_MENU_DESIGN.md §8.2.
@@ -19,6 +19,12 @@
  * Réglementation : la liste des canaux et des puissances proposées ne garantit
  * pas la conformité. En Europe, la bande 433 est limitée à 10 mW (10 dBm), et
  * seuls les canaux 23 et 24 tombent dans 433,05-434,79 MHz.
+ *
+ * 868 MHz (Unit M5 LoRaWAN-EU868, RAK3172 en P2P) : voir
+ * docs/LORA_868_RAK3172_DESIGN.md. Sous-bandes ETSI EN 300 220 :
+ *   g1 868,0-868,6 MHz : 1 % de temps d'émission, 14 dBm (25 mW) ERP
+ *   g3 869,4-869,65 MHz : 10 % de temps d'émission, 27 dBm (500 mW) ERP
+ * Le polling à 1 s tient dans les 10 % de g3, pas dans le 1 % de g1.
  */
 
 /*
@@ -38,7 +44,16 @@
 /// Codes de bande (ordre de LoRaBand / tLoRaBand : ne pas réordonner)
 static const uint8_t LORA_BAND_CODE_920 = 0;   ///< E220-900T22S(JP)
 static const uint8_t LORA_BAND_CODE_433 = 1;   ///< E220-400T22S
-static const uint8_t LORA_BAND_COUNT    = 2;   ///< 868 à ajouter quand son profil sera confirmé
+static const uint8_t LORA_BAND_CODE_868 = 2;   ///< RAK3172 (Unit M5 LoRaWAN-EU868), en P2P
+static const uint8_t LORA_BAND_COUNT    = 3;
+
+/// Type de module : détermine le pilote (E220Radio / Rak3172Radio)
+static const uint8_t LORA_MODULE_E220    = 0;
+static const uint8_t LORA_MODULE_RAK3172 = 1;
+
+/// 868 : canaux 0-2 en sous-bande g1 (1 %, 14 dBm), canal 3 en g3 (10 %, 27 dBm)
+static const uint8_t LORA_868_CHANNEL_G3  = 3;
+static const int8_t  LORA_868_G1_MAX_DBM  = 14;
 
 /// Un cran de puissance : valeur en dBm et bits du registre REG1 correspondants
 struct LoRaPowerStep {
@@ -57,17 +72,26 @@ struct LoRaBandProfile {
     const LoRaPowerStep* powers; ///< du plus fort au plus faible
     uint8_t     powerCount;
     int8_t      defaultPowerDbm;
+    uint8_t     module;          ///< LORA_MODULE_*
+    const float* channelsMHz;    ///< fréquence de chaque canal channelMin..channelMax, ou nullptr = baseMHz + canal * stepMHz
 };
 
 static const LoRaPowerStep LORA_POWERS_920[] = { {13, 0b00}, {12, 0b01}, {7, 0b10}, {0, 0b11} };
 static const LoRaPowerStep LORA_POWERS_433[] = { {22, 0b00}, {17, 0b01}, {13, 0b10}, {10, 0b11} };
+/// RAK3172 : puissance réglée en dBm (AT+P2P, 5 à 22), pas de registre
+static const LoRaPowerStep LORA_POWERS_868[] = { {22, 0}, {14, 0}, {10, 0}, {5, 0} };
+
+/// 868 : g1 868,1 / 868,3 / 868,5 MHz, g3 869,525 MHz (canal par défaut)
+static const float LORA_CHANNELS_868[] = { 868.1f, 868.3f, 868.5f, 869.525f };
 
 /// Table indexée par code de bande
 static const LoRaBandProfile LORA_BAND_PROFILES[LORA_BAND_COUNT] = {
     // 920 MHz JP : 920,6 + 0,2 x canal ; canal 0 en service
-    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13 },
+    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13, LORA_MODULE_E220, nullptr },
     // 433 MHz : 410,125 + 1 x canal ; ISM europeenne = canaux 23 et 24
-    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22 },
+    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22, LORA_MODULE_E220, nullptr },
+    // 868 MHz EU : table de canaux, canal 3 = 869,525 MHz (g3, 10 %), 22 dBm
+    { "868 MHz", 0.0f,     0.0f, 0, 3,   3, LORA_POWERS_868, 4, 22, LORA_MODULE_RAK3172, LORA_CHANNELS_868 },
 };
 
 /// Profil d'une bande, ou nullptr si le code est inconnu
@@ -78,7 +102,18 @@ inline const LoRaBandProfile* loRaBandProfile(uint8_t bandCode) {
 /// Fréquence centrale d'un canal, en MHz
 inline float loRaChannelFrequencyMHz(uint8_t bandCode, uint8_t channel) {
     const LoRaBandProfile* p = loRaBandProfile(bandCode);
-    return p ? p->baseMHz + channel * p->stepMHz : 0.0f;
+    if (!p) return 0.0f;
+    if (p->channelsMHz) {
+        return (channel >= p->channelMin && channel <= p->channelMax)
+                   ? p->channelsMHz[channel - p->channelMin] : 0.0f;
+    }
+    return p->baseMHz + channel * p->stepMHz;
+}
+
+/// Type de module d'une bande (LORA_MODULE_*), E220 si le code est inconnu
+inline uint8_t loRaBandModule(uint8_t bandCode) {
+    const LoRaBandProfile* p = loRaBandProfile(bandCode);
+    return p ? p->module : LORA_MODULE_E220;
 }
 
 /// Canal ramené dans la plage proposée par la bande (défaut de la bande si hors plage)

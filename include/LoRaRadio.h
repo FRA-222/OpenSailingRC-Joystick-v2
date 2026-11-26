@@ -117,6 +117,14 @@ public:
      */
     virtual int16_t readAmbientNoise() { return LORA_NOISE_UNKNOWN; }
 
+    /**
+     * @brief Temps d'émission sur la dernière heure glissante, en % (-1 si non suivi)
+     *
+     * Suivi en 868 MHz, où la réglementation limite le temps d'émission
+     * (1 % en g1, 10 % en g3). Instrument seulement : rien n'est bloqué.
+     */
+    virtual float dutyCyclePercent() const { return -1.0f; }
+
     /** @brief Nom du module pour les traces ("E220 433 MHz", "RAK3172 868 MHz") */
     virtual const char* moduleName() const = 0;
 

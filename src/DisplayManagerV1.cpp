@@ -675,7 +675,7 @@ void DisplayManager::drawSetupBoot(const JoystickSettings& s, bool fromNvs, uint
         M5.Display.setTextColor(TFT_CYAN, TFT_BLACK);
         if (s.isLoRa()) {
             M5.Display.setFont(&fonts::Font4);
-            M5.Display.drawString(String("LoRa ") + (s.loraBand == LORA_BAND_CODE_920 ? "920" : "433"), 64, 40);
+            M5.Display.drawString(String("LoRa ") + (s.loraBand == LORA_BAND_CODE_920 ? "920" : s.loraBand == LORA_BAND_CODE_868 ? "868" : "433"), 64, 40);
             M5.Display.setFont(&fonts::Font2);
             char line[24];
             snprintf(line, sizeof(line), "ch%u  %d dBm", (unsigned)s.loraChannel, (int)s.loraPowerDbm);

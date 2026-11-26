@@ -55,7 +55,11 @@ const PrefDescriptor PREFS[] = {
 JoystickSettings JoystickPreferences::defaults() {
     JoystickSettings s;
     s.link = CommunicationConfig::isLoRa(DEFAULT_COMM_MODE) ? JOYSTICK_LINK_LORA : JOYSTICK_LINK_ESPNOW;
-    s.loraBand = (DEFAULT_COMM_MODE == CommMode::LORA_920) ? LORA_BAND_CODE_920 : LORA_BAND_CODE_433;
+    switch (DEFAULT_COMM_MODE) {
+        case CommMode::LORA_920: s.loraBand = LORA_BAND_CODE_920; break;
+        case CommMode::LORA_868: s.loraBand = LORA_BAND_CODE_868; break;
+        default:                 s.loraBand = LORA_BAND_CODE_433; break;
+    }
     const LoRaBandProfile* p = loRaBandProfile(s.loraBand);
     s.loraChannel = p->defaultChannel;
     s.loraPowerDbm = p->defaultPowerDbm;
@@ -116,7 +120,11 @@ bool JoystickPreferences::save(const JoystickSettings& settings) {
 
 CommMode JoystickPreferences::toCommMode(const JoystickSettings& s) {
     if (!s.isLoRa()) return CommMode::ESP_NOW;
-    return (s.loraBand == LORA_BAND_CODE_920) ? CommMode::LORA_920 : CommMode::LORA_433;
+    switch (s.loraBand) {
+        case LORA_BAND_CODE_920: return CommMode::LORA_920;
+        case LORA_BAND_CODE_868: return CommMode::LORA_868;
+        default:                 return CommMode::LORA_433;
+    }
 }
 
 void JoystickPreferences::describe(const JoystickSettings& s, char* buf, size_t size) {
@@ -125,7 +133,7 @@ void JoystickPreferences::describe(const JoystickSettings& s, char* buf, size_t 
         return;
     }
     snprintf(buf, size, "LoRa %s ch%u %ddBm",
-             (s.loraBand == LORA_BAND_CODE_920) ? "920" : "433",
+             (s.loraBand == LORA_BAND_CODE_920) ? "920" : (s.loraBand == LORA_BAND_CODE_868) ? "868" : "433",
              (unsigned)s.loraChannel, (int)s.loraPowerDbm);
 }
 
@@ -137,9 +145,13 @@ void JoystickPreferences::log(const JoystickSettings& s, const char* title) {
         Logger::logf("  Bande         : %s", p ? p->name : "?");
         Logger::logf("  Canal         : %u (%.3f MHz)", (unsigned)s.loraChannel,
                      loRaChannelFrequencyMHz(s.loraBand, s.loraChannel));
-        Logger::logf("  Puissance     : %d dBm (registre 0b%u%u)", (int)s.loraPowerDbm,
-                     (unsigned)((loRaPowerRegister(s.loraBand, s.loraPowerDbm) >> 1) & 1),
-                     (unsigned)(loRaPowerRegister(s.loraBand, s.loraPowerDbm) & 1));
+        if (loRaBandModule(s.loraBand) == LORA_MODULE_E220) {
+            Logger::logf("  Puissance     : %d dBm (registre 0b%u%u)", (int)s.loraPowerDbm,
+                         (unsigned)((loRaPowerRegister(s.loraBand, s.loraPowerDbm) >> 1) & 1),
+                         (unsigned)(loRaPowerRegister(s.loraBand, s.loraPowerDbm) & 1));
+        } else {
+            Logger::logf("  Puissance     : %d dBm (module RAK3172)", (int)s.loraPowerDbm);
+        }
         Logger::logf("  ESP-NOW passif: %s", s.espnowPassive ? "actif" : "coupe");
     }
 }
