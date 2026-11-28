@@ -232,7 +232,7 @@ void SetupMenu::formatItem(EntryId id, SetupMenuItem& item) const {
     switch (id) {
         case ENTRY_LINK:
             snprintf(item.label, sizeof(item.label), "Link");
-            snprintf(item.value, sizeof(item.value), "%s", draft.isLoRa() ? "LoRa" : "ESP-NOW");
+            snprintf(item.value, sizeof(item.value), "%s", draft.isLoRa() ? "LoRa" : "WIFI");
             snprintf(item.detail, sizeof(item.detail), "%s",
                      draft.isLoRa() ? "Long range radio" : "2.4 GHz, short range");
             break;
@@ -272,7 +272,7 @@ void SetupMenu::formatItem(EntryId id, SetupMenuItem& item) const {
             }
             break;
         case ENTRY_ESPNOW:
-            snprintf(item.label, sizeof(item.label), "ESP-NOW listen");
+            snprintf(item.label, sizeof(item.label), "WIFI listen");
             snprintf(item.value, sizeof(item.value), "%s", draft.espnowPassive ? "ON" : "OFF");
             snprintf(item.detail, sizeof(item.detail), "Listen to 2.4 GHz");
             break;

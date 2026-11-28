@@ -20,6 +20,17 @@
 #include <Preferences.h>
 #include <stdio.h>
 
+#if JOYSTICK_HW == 2
+// Core2 : sauvegarde des préférences sur la carte SD, pour les retrouver après
+// un flash M5Burner (qui écrit à 0x0 et efface la NVS). L'AtomS3 n'a pas de SD.
+#include <SPI.h>
+#include <SD.h>
+#include <ArduinoJson.h>
+#define JOYSTICK_PREFS_SD_BACKUP 1
+#else
+#define JOYSTICK_PREFS_SD_BACKUP 0
+#endif
+
 namespace {
 
 const char* NVS_NAMESPACE = "joy_cfg";
@@ -50,6 +61,118 @@ const PrefDescriptor PREFS[] = {
                   [](JoystickSettings& s, int32_t v) { s.espnowPassive = (v != 0); } },
 };
 
+#if JOYSTICK_PREFS_SD_BACKUP
+
+const char*    PREFS_BACKUP_FILE = "/joystick_prefs.json";
+const int      SD_CS_PIN   = 4;          ///< Core2 : CS de la carte SD (même brochage que la bouée)
+const uint32_t SD_SPI_FREQ = 25000000;
+
+/**
+ * @brief Monte la carte SD
+ *
+ * Le Logger du joystick n'utilise pas la SD : la carte est montée le temps de
+ * l'accès puis démontée. SPI.begin avec les broches du Core2 d'abord : sans lui,
+ * SD.begin démarre le bus sur les broches par défaut de l'ESP32 (MISO=19 au
+ * lieu de 38) et la carte reste muette. Écran et SD partagent ce bus : n'appeler
+ * que depuis setup(), avant le lancement des tâches.
+ */
+bool mountSd() {
+    SPI.begin(18, 38, 23, -1);   // SCK, MISO, MOSI, SS
+    return SD.begin(SD_CS_PIN, SPI, SD_SPI_FREQ);
+}
+
+/** @brief Écrit les préférences dans /joystick_prefs.json (mêmes clés que la NVS) */
+bool backupToSd(const JoystickSettings& s, bool onlyIfMissing) {
+    if (!mountSd()) {
+        if (!onlyIfMissing) Logger::log("⚠️  Preferences: carte SD absente, pas de sauvegarde SD");
+        return false;
+    }
+    if (onlyIfMissing && SD.exists(PREFS_BACKUP_FILE)) {
+        SD.end();
+        return true;
+    }
+    JsonDocument doc;
+    for (const PrefDescriptor& d : PREFS) {
+        doc[d.key] = d.get(s);
+    }
+    doc[KEY_VERSION] = PREFS_VERSION;
+    File f = SD.open(PREFS_BACKUP_FILE, FILE_WRITE);
+    if (!f) {
+        Logger::log("⚠️  Preferences: ecriture SD impossible");
+        SD.end();
+        return false;
+    }
+    serializeJson(doc, f);
+    f.close();
+    SD.end();
+    Logger::logf("✓ Preferences sauvegardees sur carte SD (%s)", PREFS_BACKUP_FILE);
+    return true;
+}
+
+/**
+ * @brief Relit /joystick_prefs.json et le recopie en NVS
+ * @return true si une sauvegarde a été trouvée et recopiée
+ */
+bool restoreFromSd() {
+    if (!mountSd()) {
+        Logger::log("   Restauration des preferences : carte SD absente");
+        return false;
+    }
+    // SD.exists() d'abord : SD.open() en lecture d'un fichier absent trace une
+    // erreur, alors que c'est le cas normal d'une carte jamais utilisée.
+    File f;
+    if (SD.exists(PREFS_BACKUP_FILE)) f = SD.open(PREFS_BACKUP_FILE, FILE_READ);
+    if (!f) {
+        Logger::log("   Restauration des preferences : pas de sauvegarde sur la carte SD");
+        SD.end();
+        return false;
+    }
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, f);
+    f.close();
+    SD.end();
+    if (error) {
+        Logger::logf("⚠️  Restauration des preferences : sauvegarde SD illisible (%s)", error.c_str());
+        return false;
+    }
+
+    // Recopie en NVS des clés présentes ; une clé absente du fichier garde sa
+    // valeur par défaut. La validation se fait à la relecture (sanitize()).
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, false)) {
+        Logger::log("⚠️  Restauration des preferences : ecriture NVS impossible");
+        return false;
+    }
+    for (const PrefDescriptor& d : PREFS) {
+        JsonVariantConst v = doc[d.key];
+        if (!v.isNull()) prefs.putInt(d.key, v.as<int32_t>());
+    }
+    prefs.putInt(KEY_VERSION, PREFS_VERSION);
+    prefs.end();
+    Logger::logf("✓ Preferences restaurees depuis la carte SD (%s)", PREFS_BACKUP_FILE);
+    return true;
+}
+
+#endif // JOYSTICK_PREFS_SD_BACKUP
+
+/** @brief Lit l'espace NVS ; rend false s'il ne contient aucune préférence */
+bool readNvs(JoystickSettings& s) {
+    Preferences prefs;
+    // Lecture seule : begin() échoue si l'espace n'a jamais été créé, ce qui est
+    // le cas normal d'un joystick neuf ou fraîchement flashé par M5Burner.
+    bool opened = prefs.begin(NVS_NAMESPACE, true);
+    bool stored = opened && prefs.isKey(KEY_VERSION);
+    if (stored) {
+        for (const PrefDescriptor& d : PREFS) {
+            if (prefs.isKey(d.key)) {
+                d.set(s, prefs.getInt(d.key, d.get(s)));
+            }
+        }
+    }
+    if (opened) prefs.end();
+    return stored;
+}
+
 } // namespace
 
 JoystickSettings JoystickPreferences::defaults() {
@@ -77,19 +200,20 @@ void JoystickPreferences::sanitize(JoystickSettings& s) {
 
 JoystickSettings JoystickPreferences::load(bool* fromNvs) {
     JoystickSettings s = defaults();
-    Preferences prefs;
-    // Lecture seule : begin() échoue si l'espace n'a jamais été créé, ce qui est
-    // le cas normal d'un joystick neuf ou fraîchement flashé par M5Burner.
-    bool opened = prefs.begin(NVS_NAMESPACE, true);
-    bool stored = opened && prefs.isKey(KEY_VERSION);
-    if (stored) {
-        for (const PrefDescriptor& d : PREFS) {
-            if (prefs.isKey(d.key)) {
-                d.set(s, prefs.getInt(d.key, d.get(s)));
-            }
+    bool stored = readNvs(s);
+#if JOYSTICK_PREFS_SD_BACKUP
+    if (!stored) {
+        // NVS vierge (joystick neuf ou flashé par M5Burner) : sauvegarde SD
+        if (restoreFromSd()) {
+            s = defaults();
+            stored = readNvs(s);
         }
+    } else {
+        // Préférences enregistrées avant l'arrivée de la sauvegarde SD : on crée
+        // le fichier s'il manque, sans attendre le prochain passage par le menu.
+        backupToSd(s, true);
     }
-    if (opened) prefs.end();
+#endif
 
     JoystickSettings raw = s;
     sanitize(s);
@@ -115,6 +239,10 @@ bool JoystickPreferences::save(const JoystickSettings& settings) {
     ok &= (prefs.putInt(KEY_VERSION, PREFS_VERSION) > 0);
     prefs.end();
     Logger::log(ok ? "✓ Preferences enregistrees en NVS" : "❌ Preferences: ecriture NVS incomplete");
+#if JOYSTICK_PREFS_SD_BACKUP
+    // Copie de secours, pour retrouver la configuration après un flash M5Burner
+    if (ok) backupToSd(s, false);
+#endif
     return ok;
 }
 

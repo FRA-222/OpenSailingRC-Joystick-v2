@@ -319,11 +319,11 @@ void DisplayManager::drawTempBattery(const BuoyState& state, bool force) {
 
     // RSSI mesuré par la bouée sur la liaison descendante (rssiDown de l'OBSERVABLE),
     // même code couleur que le badge du v2. En ESP-NOW la valeur LoRa n'est pas
-    // la source affichée : on l'indique comme le badge « RX: ESP-NOW » du v2.
+    // la source affichée : on affiche « WIFI », comme le badge « RX: WIFI » du v2.
     char rssiBuffer[16];
     uint16_t rssiColor;
     if (cache.usingESPNow) {
-        snprintf(rssiBuffer, sizeof(rssiBuffer), "ESP");
+        snprintf(rssiBuffer, sizeof(rssiBuffer), "WIFI");
         rssiColor = TFT_CYAN;
     } else {
         int8_t rssiDown = buoyMgr.getSelectedBuoyDownlinkRssi();
@@ -682,7 +682,7 @@ void DisplayManager::drawSetupBoot(const JoystickSettings& s, bool fromNvs, uint
             M5.Display.drawString(line, 64, 66);
         } else {
             M5.Display.setFont(&fonts::Font4);
-            M5.Display.drawString("ESP-NOW", 64, 50);
+            M5.Display.drawString("WIFI", 64, 50);
         }
 
         M5.Display.setFont(&fonts::Font0);

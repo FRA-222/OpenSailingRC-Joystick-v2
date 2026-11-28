@@ -345,7 +345,7 @@ void DisplayManager::drawHeader(bool connected, bool usingESPNow) {
         tag = "RX: --";
         tagColor = TFT_RED;
     } else if (usingESPNow) {
-        tag = "RX: ESP-NOW";
+        tag = "RX: WIFI";
         tagColor = TFT_CYAN;
     } else {
         int8_t rssiDown = buoyMgr.getSelectedBuoyDownlinkRssi();
@@ -880,9 +880,9 @@ void DisplayManager::drawSetupBoot(const JoystickSettings& s, bool fromNvs, uint
                      (unsigned)s.loraChannel, loRaChannelFrequencyMHz(s.loraBand, s.loraChannel),
                      (int)s.loraPowerDbm);
             M5.Display.drawString(line, cx, 138);
-            M5.Display.drawString(s.espnowPassive ? "ESP-NOW listen: ON" : "ESP-NOW listen: OFF", cx, 158);
+            M5.Display.drawString(s.espnowPassive ? "WIFI listen: ON" : "WIFI listen: OFF", cx, 158);
         } else {
-            M5.Display.drawString("ESP-NOW", cx, 120);
+            M5.Display.drawString("WIFI", cx, 120);
         }
 
         M5.Display.setFont(&fonts::Font2);

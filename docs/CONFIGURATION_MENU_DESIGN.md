@@ -90,14 +90,18 @@ Le même firmware doit offrir ce menu sur les deux matériels :
 
 ```
 SETUP
-├─ Link          : ESP-NOW / LoRa
+├─ Link          : WIFI / LoRa
 ├─ LoRa band     : 433 / 920 / 868        (si LoRa)
 ├─ LoRa power    : valeurs de la bande     (si LoRa)
 ├─ LoRa channel  : canaux de la bande      (si LoRa)
-├─ ESP-NOW listen: ON / OFF                (si LoRa)
+├─ WIFI listen   : ON / OFF                (si LoRa)
 ├─ Save & start  → enregistre, puis démarre avec la nouvelle configuration
 └─ Start         → démarre sans enregistrer les modifications
 ```
+
+À l'écran (menu, écran de démarrage, étiquette `RX:` de l'écran principal), la liaison
+ESP-NOW s'affiche **« WIFI »**, plus parlant pour l'utilisateur. Le code, les traces et la
+documentation technique gardent le nom ESP-NOW.
 
 - **Brouillon** : comme sur la bouée, les réglages modifient une copie. Seul **Save & start**
   l'enregistre.
@@ -117,7 +121,7 @@ SETUP
 │ ▶ LoRa band     433 MHz      ◄ ►     │
 │   LoRa power    22 dBm               │
 │   LoRa channel  24  (434.125 MHz)    │
-│   ESP-NOW listen OFF                 │
+│   WIFI listen   OFF                  │
 │   Save & start                       │
 │                                      │
 │ ▲▼ move  ◄► change  BLUE ok  RED back│
@@ -188,9 +192,28 @@ avertissement un canal g1 et une puissance supérieure à 14 dBm en g1. Voir
 
 ### 8.3 Après un flash M5Burner
 
-M5Burner efface la NVS. Sans carte SD (absente sur l'AtomS3), le joystick repart sur les valeurs
-par défaut, celles de la compilation. L'affichage de la configuration au démarrage (§ 4) rend ce
-retour visible. Une sauvegarde sur SD pour le Core2, comme sur la bouée, est possible plus tard.
+M5Burner flashe à l'adresse 0x0 et efface donc la NVS.
+
+**Core2 : sauvegarde sur carte SD**, sur le modèle de la bouée (`/buoy_prefs.json`) :
+
+- chaque *Save & start* du menu écrit, après la NVS, le fichier **`/joystick_prefs.json`**
+  à la racine de la carte SD. Il contient les mêmes clés que la NVS (`commMode`, `loraBand`,
+  `loraPwr`, `loraChan`, `espnPass`, `prefsVer`), en entiers :
+  `{"commMode":1,"loraBand":2,"loraPwr":22,"loraChan":3,"espnPass":0,"prefsVer":1}` ;
+- au démarrage, si la NVS ne contient aucune préférence, le fichier est relu et recopié en
+  NVS, puis lu normalement : la validation (`sanitize()`) s'applique comme d'habitude, et une
+  clé absente du fichier garde sa valeur par défaut ;
+- si la NVS contient des préférences mais que le fichier manque (configuration faite avant
+  cette fonction, ou nouvelle carte), il est créé au démarrage ;
+- sans carte SD, rien ne change : NVS seule, avec une trace dans le Logger.
+
+Le Logger du joystick n'écrit pas sur la SD : la carte est montée le temps de l'accès puis
+démontée. Les accès ont lieu dans `setup()` (chargement, menu), avant le lancement des tâches,
+car l'écran partage le bus SPI de la carte. Code : `JoystickPreferences.cpp`, compilé
+seulement pour `JOYSTICK_HW == 2` (ArduinoJson dans l'environnement `joystick-v2-core2`).
+
+**AtomS3** : pas de lecteur SD. Le joystick repart sur les valeurs par défaut, celles de la
+compilation. L'affichage de la configuration au démarrage (§ 4) rend ce retour visible.
 
 ## 9. Application au démarrage
 

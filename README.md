@@ -31,7 +31,8 @@ gestion des bouées, commandes et ESP-NOW sont communs et identiques sur les deu
 **Menu de configuration** : maintenir le bouton A (écran de l'AtomS3, bouton A du Core2)
 pendant 2 s au démarrage. On y règle la liaison (ESP-NOW / LoRa), la bande, la puissance et
 le canal LoRa, et l'écoute ESP-NOW passive ; le choix est conservé en NVS et s'applique
-sans redémarrage. Stick gauche haut / bas pour changer d'entrée, gauche / droite pour changer
+sans redémarrage. Sur le Core2, il est aussi recopié dans `/joystick_prefs.json` sur la
+carte SD, d'où il est restauré au démarrage si la NVS est vierge (après un flash M5Burner). Stick gauche haut / bas pour changer d'entrée, gauche / droite pour changer
 de valeur ; OK et Retour sur le Dual Button bleu / rouge (Core2) ou les boutons jaunes droit /
 gauche (AtomS3). Voir `docs/CONFIGURATION_MENU_DESIGN.md`.
 

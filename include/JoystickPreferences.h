@@ -10,6 +10,10 @@
  *
  * Toutes les préférences sont décrites par une table unique (clé NVS, défaut,
  * accès au champ) : ajouter un réglage = une ligne dans JoystickPreferences.cpp.
+ * Core2 : chaque enregistrement est recopié dans /joystick_prefs.json sur la
+ * carte SD, et une NVS vierge (après un flash M5Burner) est restaurée depuis ce
+ * fichier au démarrage. AtomS3 : NVS seule (pas de lecteur SD).
+ *
  * Voir docs/CONFIGURATION_MENU_DESIGN.md §8.
  */
 
