@@ -67,6 +67,22 @@ Rak3172Radio::Rak3172Radio(HardwareSerial& uart, int8_t rx, int8_t tx)
     cfg.airRate = LoRaAirRate::AIR_9600;
 }
 
+const char* Rak3172Radio::moduleName() const {
+    switch (cfg.bandCode) {
+        case LORA_BAND_CODE_915: return "RAK3172 915 MHz";
+        case LORA_BAND_CODE_923: return "RAK3172 923 MHz";
+        default:                 return "RAK3172 868 MHz";
+    }
+}
+
+const char* Rak3172Radio::airRateName() const {
+    switch (loRaBandwidthKHz(cfg.bandCode)) {
+        case 125: return "SF7/BW125 (~5.5 kbps)";
+        case 500: return "SF7/BW500 (~22 kbps)";
+        default:  return "SF7/BW250 (~11 kbps)";
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Lecture de l'UART
 // ─────────────────────────────────────────────────────────────────────────────
@@ -212,16 +228,17 @@ bool Rak3172Radio::configureP2P() {
     // Fréquence arrondie au kHz : 869.525f * 1e6 n'est pas exact en float
     const float mhz = loRaChannelFrequencyMHz(cfg.bandCode, cfg.channel);
     const unsigned long hz = (unsigned long)lroundf(mhz * 1000.0f) * 1000UL;
+    const int bw = loRaBandwidthKHz(cfg.bandCode);
 
     // La documentation RUI3 donne la bande passante tantôt en kHz (125/250/500),
     // tantôt en code (0/1/2) selon les versions : on essaie les deux.
     char cmd[64];
-    snprintf(cmd, sizeof(cmd), "AT+P2P=%lu:%d:%d:%d:%d:%d", hz, RAK_P2P_SF, RAK_P2P_BW_KHZ,
+    snprintf(cmd, sizeof(cmd), "AT+P2P=%lu:%d:%d:%d:%d:%d", hz, RAK_P2P_SF, bw,
              RAK_P2P_CR, RAK_P2P_PREAMBLE, (int)cfg.powerDbm);
     bool ok = command(cmd, 1000, true);
     if (!ok) {
         snprintf(cmd, sizeof(cmd), "AT+P2P=%lu:%d:%d:%d:%d:%d", hz, RAK_P2P_SF,
-                 bandwidthCode(RAK_P2P_BW_KHZ), RAK_P2P_CR, RAK_P2P_PREAMBLE, (int)cfg.powerDbm);
+                 bandwidthCode(bw), RAK_P2P_CR, RAK_P2P_PREAMBLE, (int)cfg.powerDbm);
         ok = command(cmd, 1000);
     }
     if (!ok) {
@@ -235,7 +252,7 @@ bool Rak3172Radio::configureP2P() {
         Logger::logf("   - Relu : %s", readback.c_str());
     }
     Logger::logf("   - Canal %u : %.3f MHz, SF%d/BW%d, %d dBm", (unsigned)cfg.channel, mhz,
-                 RAK_P2P_SF, RAK_P2P_BW_KHZ, (int)cfg.powerDbm);
+                 RAK_P2P_SF, bw, (int)cfg.powerDbm);
     return true;
 }
 
@@ -244,7 +261,7 @@ bool Rak3172Radio::begin(const LoRaRadioConfig& config) {
     ready = false;
     isLoggerVerbose = true;   // bannière et valeurs tracées pendant l'initialisation
 
-    Logger::log("✓ LoRa: Initialisation RAK3172 868 MHz (P2P)...");
+    Logger::logf("✓ LoRa: Initialisation %s (P2P)...", moduleName());
     Logger::log("ℹ️  Configuration dynamique par commandes AT : pas de switch M0/M1.");
 
     serial->begin(RAK_UART_BAUD, SERIAL_8N1, rxPin, txPin);
@@ -255,7 +272,7 @@ bool Rak3172Radio::begin(const LoRaRadioConfig& config) {
     if (!waitAlive(2000)) {
         Logger::log("✗ RAK3172: aucune reponse a AT.");
         Logger::log("   Verifier : module branche a la place du E220, cable Grove, 115200 bauds,");
-        Logger::log("   et que la bande choisie dans le menu correspond au module (868 = RAK3172).");
+        Logger::log("   et que la bande choisie dans le menu correspond au module (868/915/923 = RAK3172).");
         isLoggerVerbose = (RAK_TRACE_ALL_LINES != 0);
         return false;
     }
@@ -302,7 +319,8 @@ bool Rak3172Radio::begin(const LoRaRadioConfig& config) {
     }
     Logger::logf("✓ RAK3172: reception continue (AT+PRECV=%u)", (unsigned)precvValue);
     Logger::logf("   Temps d'antenne : %.1f ms (commande 15 o), %.1f ms (BUOY_STATUS 58 o)",
-                 timeOnAirMs(15), timeOnAirMs(58));
+                 timeOnAirMs(15, loRaBandwidthKHz(cfg.bandCode)),
+                 timeOnAirMs(58, loRaBandwidthKHz(cfg.bandCode)));
     Logger::log("✓ LoRa: Prêt à recevoir");
     Logger::log("");
 
@@ -334,7 +352,7 @@ bool Rak3172Radio::send(const uint8_t* data, size_t len) {
     txDone = false;
     bool ok = command(cmd, 500);
     if (ok) {
-        const float toa = timeOnAirMs(len);
+        const float toa = timeOnAirMs(len, loRaBandwidthKHz(cfg.bandCode));
         uint32_t start = millis();
         while (!txDone && millis() - start < (uint32_t)toa + 500) {
             pollSerial();
@@ -370,10 +388,10 @@ bool Rak3172Radio::receive(LoRaRxFrame& frame) {
 // Temps d'émission
 // ─────────────────────────────────────────────────────────────────────────────
 
-float Rak3172Radio::timeOnAirMs(size_t payloadLen) {
+float Rak3172Radio::timeOnAirMs(size_t payloadLen, int bwKHz) {
     const int sf = RAK_P2P_SF;
     const int cr = RAK_P2P_CR + 1;          // 4/5 -> 1
-    const float tSym = (float)(1 << sf) / (float)RAK_P2P_BW_KHZ;   // ms
+    const float tSym = (float)(1 << sf) / (float)bwKHz;            // ms
     const int num = 8 * (int)payloadLen - 4 * sf + 28 + 16;        // CRC, en-tête explicite
     const int den = 4 * sf;                                          // pas de DE en SF7
     int nPayload = (int)ceilf((float)num / (float)den) * (cr + 4);

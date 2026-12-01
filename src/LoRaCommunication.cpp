@@ -312,12 +312,16 @@ void LoRaCommunication::logLinkQuality(uint8_t activeBuoyId) {
                      (unsigned)(linkEmptyStreakMax * (LINK_LOG_INTERVAL / 1000)));
     }
 
-    // Temps d'émission en 868 (limite réglementaire), une fois par minute
+    // Temps d'émission en RAK3172 (limite réglementaire), une fois par minute
     const float duty = radio->dutyCyclePercent();
     if (duty >= 0.0f && linkWindows % 12 == 0) {
-        const float limit = (band == LORA_BAND_CODE_868 && channel < LORA_868_CHANNEL_G3) ? 1.0f : 10.0f;
-        Logger::logf("   ⏱️  Temps d'emission joystick : %.2f %% sur l'heure glissante (limite %.0f %%)%s",
-                     duty, limit, duty > limit ? "  ⚠️ DEPASSEMENT" : "");
+        const float limit = loRaDutyLimitPercent(band, channel);
+        if (limit > 0.0f) {
+            Logger::logf("   ⏱️  Temps d'emission joystick : %.2f %% sur l'heure glissante (limite %.0f %%)%s",
+                         duty, limit, duty > limit ? "  ⚠️ DEPASSEMENT" : "");
+        } else {
+            Logger::logf("   ⏱️  Temps d'emission joystick : %.2f %% sur l'heure glissante (pas de limite)", duty);
+        }
     }
 
     linkRxCount = 0;
@@ -811,6 +815,8 @@ const char* LoRaCommunication::getModeName() const {
     switch (band) {
         case LORA_BAND_CODE_433: return "LoRa 433";
         case LORA_BAND_CODE_868: return "LoRa 868";
+        case LORA_BAND_CODE_915: return "LoRa 915";
+        case LORA_BAND_CODE_923: return "LoRa 923";
         default:                 return "LoRa 920";
     }
 }

@@ -181,6 +181,8 @@ JoystickSettings JoystickPreferences::defaults() {
     switch (DEFAULT_COMM_MODE) {
         case CommMode::LORA_920: s.loraBand = LORA_BAND_CODE_920; break;
         case CommMode::LORA_868: s.loraBand = LORA_BAND_CODE_868; break;
+        case CommMode::LORA_915: s.loraBand = LORA_BAND_CODE_915; break;
+        case CommMode::LORA_923: s.loraBand = LORA_BAND_CODE_923; break;
         default:                 s.loraBand = LORA_BAND_CODE_433; break;
     }
     const LoRaBandProfile* p = loRaBandProfile(s.loraBand);
@@ -251,6 +253,8 @@ CommMode JoystickPreferences::toCommMode(const JoystickSettings& s) {
     switch (s.loraBand) {
         case LORA_BAND_CODE_920: return CommMode::LORA_920;
         case LORA_BAND_CODE_868: return CommMode::LORA_868;
+        case LORA_BAND_CODE_915: return CommMode::LORA_915;
+        case LORA_BAND_CODE_923: return CommMode::LORA_923;
         default:                 return CommMode::LORA_433;
     }
 }
@@ -260,8 +264,7 @@ void JoystickPreferences::describe(const JoystickSettings& s, char* buf, size_t 
         snprintf(buf, size, "ESP-NOW");
         return;
     }
-    snprintf(buf, size, "LoRa %s ch%u %ddBm",
-             (s.loraBand == LORA_BAND_CODE_920) ? "920" : (s.loraBand == LORA_BAND_CODE_868) ? "868" : "433",
+    snprintf(buf, size, "LoRa %s ch%u %ddBm", loRaBandLabel(s.loraBand),
              (unsigned)s.loraChannel, (int)s.loraPowerDbm);
 }
 

@@ -25,6 +25,19 @@
  *   g1 868,0-868,6 MHz : 1 % de temps d'émission, 14 dBm (25 mW) ERP
  *   g3 869,4-869,65 MHz : 10 % de temps d'émission, 27 dBm (500 mW) ERP
  * Le polling à 1 s tient dans les 10 % de g3, pas dans le 1 % de g1.
+ *
+ * 915 et 923 MHz (Units M5 LoRaWAN US915 / AS923, même RAK3172 = STM32WLE5,
+ * même pilote en P2P ; seule l'antenne est accordée sur la bande) :
+ *   915 (FCC 15.247) : un canal fixe, sans saut de fréquence, n'est admis à
+ *       forte puissance qu'en modulation large (>= 500 kHz) : d'où BW500.
+ *       Canaux 903,0 + 1,6 x n (canaux 500 kHz montants LoRaWAN 64-71).
+ *       Pas de limite de temps d'émission.
+ *   923 (AS923-1, Asie du Sud-Est, Australie...) : règles propres à chaque
+ *       pays, souvent 16 dBm PIRE ; BW125 pour tenir dans les canaux de
+ *       200 kHz. Au Japon (ARIB STD-T108 : écoute avant émission, trames de
+ *       400 ms au plus), préférer la bande 920 des E220.
+ *   Toutes les bouées, le joystick et la passerelle d'une liaison doivent être
+ *   sur la même bande, avec le même canal : la largeur de bande suit la bande.
  */
 
 /*
@@ -45,7 +58,9 @@
 static const uint8_t LORA_BAND_CODE_920 = 0;   ///< E220-900T22S(JP)
 static const uint8_t LORA_BAND_CODE_433 = 1;   ///< E220-400T22S
 static const uint8_t LORA_BAND_CODE_868 = 2;   ///< RAK3172 (Unit M5 LoRaWAN-EU868), en P2P
-static const uint8_t LORA_BAND_COUNT    = 3;
+static const uint8_t LORA_BAND_CODE_915 = 3;   ///< RAK3172 (Unit M5 LoRaWAN-US915), en P2P
+static const uint8_t LORA_BAND_CODE_923 = 4;   ///< RAK3172 (Unit M5 LoRaWAN-AS923), en P2P
+static const uint8_t LORA_BAND_COUNT    = 5;
 
 /// Type de module : détermine le pilote (E220Radio / Rak3172Radio)
 static const uint8_t LORA_MODULE_E220    = 0;
@@ -74,12 +89,17 @@ struct LoRaBandProfile {
     int8_t      defaultPowerDbm;
     uint8_t     module;          ///< LORA_MODULE_*
     const float* channelsMHz;    ///< fréquence de chaque canal channelMin..channelMax, ou nullptr = baseMHz + canal * stepMHz
+    uint16_t    bwKHz;           ///< largeur de bande LoRa du RAK3172 (125/250/500) ; 0 pour un E220 (débit LORA_AIR_RATE)
+    const char* label;           ///< libellé très court ("868") pour les résumés et les petits écrans
 };
 
 static const LoRaPowerStep LORA_POWERS_920[] = { {13, 0b00}, {12, 0b01}, {7, 0b10}, {0, 0b11} };
 static const LoRaPowerStep LORA_POWERS_433[] = { {22, 0b00}, {17, 0b01}, {13, 0b10}, {10, 0b11} };
 /// RAK3172 : puissance réglée en dBm (AT+P2P, 5 à 22), pas de registre
 static const LoRaPowerStep LORA_POWERS_868[] = { {22, 0}, {14, 0}, {10, 0}, {5, 0} };
+static const LoRaPowerStep LORA_POWERS_915[] = { {22, 0}, {20, 0}, {14, 0}, {10, 0} };
+/// AS923 : 16 dBm PIRE dans la plupart des pays
+static const LoRaPowerStep LORA_POWERS_923[] = { {16, 0}, {14, 0}, {10, 0}, {5, 0} };
 
 /// 868 : g1 868,1 / 868,3 / 868,5 MHz, g3 869,525 MHz (canal par défaut)
 static const float LORA_CHANNELS_868[] = { 868.1f, 868.3f, 868.5f, 869.525f };
@@ -87,11 +107,15 @@ static const float LORA_CHANNELS_868[] = { 868.1f, 868.3f, 868.5f, 869.525f };
 /// Table indexée par code de bande
 static const LoRaBandProfile LORA_BAND_PROFILES[LORA_BAND_COUNT] = {
     // 920 MHz JP : 920,6 + 0,2 x canal ; canal 0 en service
-    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13, LORA_MODULE_E220, nullptr },
+    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13, LORA_MODULE_E220, nullptr, 0, "920" },
     // 433 MHz : 410,125 + 1 x canal ; ISM europeenne = canaux 23 et 24
-    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22, LORA_MODULE_E220, nullptr },
-    // 868 MHz EU : table de canaux, canal 3 = 869,525 MHz (g3, 10 %), 22 dBm
-    { "868 MHz", 0.0f,     0.0f, 0, 3,   3, LORA_POWERS_868, 4, 22, LORA_MODULE_RAK3172, LORA_CHANNELS_868 },
+    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22, LORA_MODULE_E220, nullptr, 0, "433" },
+    // 868 MHz EU : table de canaux, canal 3 = 869,525 MHz (g3, 10 %), 22 dBm, BW250
+    { "868 MHz", 0.0f,     0.0f, 0, 3,   3, LORA_POWERS_868, 4, 22, LORA_MODULE_RAK3172, LORA_CHANNELS_868, 250, "868" },
+    // 915 MHz US : 903,0 + 1,6 x canal (903,0 a 914,2 MHz), 22 dBm, BW500
+    { "915 MHz", 903.0f,   1.6f, 0, 7,   0, LORA_POWERS_915, 4, 22, LORA_MODULE_RAK3172, nullptr, 500, "915" },
+    // 923 MHz AS923-1 : 923,2 + 0,2 x canal (923,2 a 924,6 MHz), 14 dBm, BW125
+    { "923 MHz", 923.2f,   0.2f, 0, 7,   0, LORA_POWERS_923, 4, 14, LORA_MODULE_RAK3172, nullptr, 125, "923" },
 };
 
 /// Profil d'une bande, ou nullptr si le code est inconnu
@@ -114,6 +138,26 @@ inline float loRaChannelFrequencyMHz(uint8_t bandCode, uint8_t channel) {
 inline uint8_t loRaBandModule(uint8_t bandCode) {
     const LoRaBandProfile* p = loRaBandProfile(bandCode);
     return p ? p->module : LORA_MODULE_E220;
+}
+
+/// Libellé très court d'une bande ("868"), "?" si le code est inconnu
+inline const char* loRaBandLabel(uint8_t bandCode) {
+    const LoRaBandProfile* p = loRaBandProfile(bandCode);
+    return p ? p->label : "?";
+}
+
+/// Largeur de bande LoRa (kHz) d'une bande RAK3172 ; 250 par défaut
+inline uint16_t loRaBandwidthKHz(uint8_t bandCode) {
+    const LoRaBandProfile* p = loRaBandProfile(bandCode);
+    return (p && p->bwKHz) ? p->bwKHz : 250;
+}
+
+/// Limite indicative de temps d'émission (%), 0 = pas de limite
+/// (868 g1 : 1 %, 915 : aucune, autres : 10 %)
+inline float loRaDutyLimitPercent(uint8_t bandCode, uint8_t channel) {
+    if (bandCode == LORA_BAND_CODE_868) return (channel < LORA_868_CHANNEL_G3) ? 1.0f : 10.0f;
+    if (bandCode == LORA_BAND_CODE_915) return 0.0f;
+    return 10.0f;
 }
 
 /// Canal ramené dans la plage proposée par la bande (défaut de la bande si hors plage)

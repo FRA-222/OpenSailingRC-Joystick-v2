@@ -37,6 +37,10 @@ const char* CommunicationConfig::getModeName() {
             return "LoRa 433 MHz";
         case CommMode::LORA_868:
             return "LoRa 868 MHz";
+        case CommMode::LORA_915:
+            return "LoRa 915 MHz";
+        case CommMode::LORA_923:
+            return "LoRa 923 MHz";
         default:
             return "Unknown";
     }

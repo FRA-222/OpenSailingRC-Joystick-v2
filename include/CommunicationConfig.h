@@ -23,7 +23,9 @@ enum class CommMode {
     ESP_NOW,    ///< ESP-NOW communication (2.4 GHz, short range)
     LORA_920,   ///< LoRa communication, 920 MHz module (E220-JP)
     LORA_433,   ///< LoRa communication, 433 MHz module (E220-400T22S)
-    LORA_868    ///< LoRa communication, 868 MHz module (RAK3172, Unit LoRaWAN-EU868, en P2P)
+    LORA_868,   ///< LoRa communication, 868 MHz module (RAK3172, Unit LoRaWAN-EU868, en P2P)
+    LORA_915,   ///< LoRa communication, 915 MHz module (RAK3172, Unit LoRaWAN-US915, en P2P)
+    LORA_923    ///< LoRa communication, 923 MHz module (RAK3172, Unit LoRaWAN-AS923, en P2P)
 };
 
 /**
@@ -45,7 +47,7 @@ public:
     
     /**
      * @brief Get mode name as string
-     * @return Mode name ("ESP-NOW", "LoRa 920 MHz", "LoRa 433 MHz" or "LoRa 868 MHz")
+     * @return Mode name ("ESP-NOW", "LoRa 920 MHz", "LoRa 433 MHz", "LoRa 868 MHz"...)
      */
     static const char* getModeName();
 
@@ -57,10 +59,10 @@ public:
      * explicit test on a band only where the band actually matters.
      *
      * @param mode Mode to test
-     * @return true for LORA_920, LORA_433 and LORA_868
+     * @return true for every LORA_* mode
      */
     static constexpr bool isLoRa(CommMode mode) {
-        return mode == CommMode::LORA_920 || mode == CommMode::LORA_433 || mode == CommMode::LORA_868;
+        return mode != CommMode::ESP_NOW;
     }
     
 private:

@@ -29,6 +29,11 @@
 #include "Rak3172Radio.h"
 
 /// Canal écouté : doit être celui du joystick (3 = 869,525 MHz par défaut)
+// Bande écoutée : LORA_BAND_CODE_868, LORA_BAND_CODE_915 ou LORA_BAND_CODE_923
+#ifndef SNIFFER_BAND
+#define SNIFFER_BAND LORA_BAND_CODE_868
+#endif
+
 #ifndef SNIFFER_CHANNEL
 #define SNIFFER_CHANNEL 3
 #endif
@@ -108,8 +113,8 @@ void setup() {
     Logger::log("=== RAK3172 P2P sniffer ===");
 
     LoRaRadioConfig rc;
-    rc.bandCode = LORA_BAND_CODE_868;
-    rc.channel = loRaSanitizeChannel(LORA_BAND_CODE_868, SNIFFER_CHANNEL);
+    rc.bandCode = SNIFFER_BAND;
+    rc.channel = loRaSanitizeChannel(SNIFFER_BAND, SNIFFER_CHANNEL);   // hors plage : canal par défaut de la bande
     rc.powerDbm = 5;   // écoute seule : puissance minimale
     rc.airRate = LoRaAirRate::AIR_9600;
 

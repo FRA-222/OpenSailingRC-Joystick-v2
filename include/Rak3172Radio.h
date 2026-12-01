@@ -1,6 +1,6 @@
 /**
  * @file Rak3172Radio.h
- * @brief Pilote LoRaRadio du RAK3172 (Unit M5 LoRaWAN-EU868) en LoRa point à point
+ * @brief Pilote LoRaRadio du RAK3172 (Units M5 LoRaWAN EU868 / US915 / AS923) en LoRa point à point
  * @author Philippe Hubert
  * @date 2026
  *
@@ -21,7 +21,8 @@
  *   +EVT:RXP2P:<rssi>:<snr>:<hex>            trame reçue (asynchrone)
  *
  * Un E220 et un RAK3172 ne s'entendent pas, même à fréquence égale : le E220
- * ajoute son propre en-tête. Tous les nœuds d'une liaison 868 ont un RAK3172.
+ * ajoute son propre en-tête. Tous les nœuds d'une liaison 868, 915 ou 923 ont
+ * un RAK3172, réglé sur la même bande (fréquence et largeur de bande).
  */
 
 /*
@@ -39,13 +40,14 @@
 #include "LoRaRadio.h"
 #include "LoRaBandProfiles.h"
 
-// ── Modulation P2P : IDENTIQUE sur tous les nœuds 868 ────────────────────────
-// SF7 / BW250 : le BUOY_STATUS de 58 o prend ~56 ms d'antenne (113 ms en
-// BW125). Avec le polling à 1 s, la bouée reste vers 6 % de temps d'émission,
-// sous la limite de 10 % de la sous-bande g3 (869,4-869,65 MHz, où tient
-// exactement un canal de 250 kHz).
+// ── Modulation P2P : IDENTIQUE sur tous les nœuds d'une même bande ──────────
+// SF7 ; la largeur de bande vient du profil (LoRaBandProfiles.h) :
+//   868 BW250 : le BUOY_STATUS de 58 o prend ~56 ms d'antenne. Avec le polling
+//       à 1 s, la bouée reste vers 6 % de temps d'émission, sous les 10 % de la
+//       sous-bande g3 (869,4-869,65 MHz, où tient exactement un canal de 250 kHz).
+//   915 BW500 : ~28 ms (exigence FCC pour un canal fixe, voir le profil).
+//   923 BW125 : ~113 ms, soit ~12 % avec le polling à 1 s.
 #define RAK_P2P_SF          7
-#define RAK_P2P_BW_KHZ      250
 #define RAK_P2P_CR          0     ///< 0 = 4/5
 #define RAK_P2P_PREAMBLE    8
 
@@ -76,15 +78,18 @@ public:
     bool receive(LoRaRxFrame& frame) override;
     bool hasSnr() const override { return true; }
     float dutyCyclePercent() const override;
-    const char* moduleName() const override { return "RAK3172 868 MHz"; }
-    const char* airRateName() const override { return "SF7/BW250 (~11 kbps)"; }
+    const char* moduleName() const override;
+    const char* airRateName() const override;
 
     /**
      * @brief Temps d'antenne d'une trame LoRa, en ms (formule Semtech AN1200.13)
      *
      * En-tête explicite, CRC, pas d'optimisation basse vitesse (inutile en SF7).
+     *
+     * @param payloadLen taille de la charge utile, en octets
+     * @param bwKHz      largeur de bande (125, 250 ou 500)
      */
-    static float timeOnAirMs(size_t payloadLen);
+    static float timeOnAirMs(size_t payloadLen, int bwKHz);
 
 private:
     HardwareSerial* serial;

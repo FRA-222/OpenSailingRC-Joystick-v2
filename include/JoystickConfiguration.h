@@ -84,12 +84,14 @@ constexpr const char* JOYSTICK_FIRMWARE_VERSION = "1.3.0";
 // - CommMode::LORA_920 : LoRa module E220-900T22S(JP) 920 MHz
 // - CommMode::LORA_433 : LoRa module E220-400T22S 433 MHz
 // - CommMode::LORA_868 : LoRa module RAK3172 (Unit M5 LoRaWAN-EU868) 868 MHz, en P2P
+// - CommMode::LORA_915 : LoRa module RAK3172 (Unit M5 LoRaWAN-US915) 915 MHz, en P2P
+// - CommMode::LORA_923 : LoRa module RAK3172 (Unit M5 LoRaWAN-AS923) 923 MHz, en P2P
 //
 // Le mode en service se lit avec CommunicationConfig::getMode(), et le code
 // commun aux bandes se teste avec CommunicationConfig::isLoRa(). La bande
 // n'étant pas détectable par logiciel, elle doit correspondre au module
 // physiquement branché — et au réglage de la bouée.
-constexpr CommMode DEFAULT_COMM_MODE = CommMode::LORA_433;  // CommMode::ESP_NOW / LORA_920 / LORA_433 / LORA_868
+constexpr CommMode DEFAULT_COMM_MODE = CommMode::LORA_433;  // CommMode::ESP_NOW / LORA_920 / LORA_433 / LORA_868 / LORA_915 / LORA_923
 
 // Débit air LoRa — DOIT être identique à LORA_AIR_RATE de la bouée.
 // Du plus lent au plus rapide : AIR_2400 / 4800 / 9600 / 19200 / 38400 / 62500.
