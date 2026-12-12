@@ -303,6 +303,12 @@ bool Rak3172Radio::begin(const LoRaRadioConfig& config) {
     }
     Logger::log("✓ RAK3172: mode LoRa P2P");
 
+    // Le module reste alimente quand seul l'ESP32 redemarre (5 V externe, televersement) :
+    // il peut etre encore en reception continue (AT+PRECV) de la session precedente, et
+    // RUI3 refuse alors AT+P2P= (« P2P_RX_ON already », AT_BUSY_ERROR). On coupe la
+    // reception avant de configurer ; sans effet si elle n'etait pas active.
+    command("AT+PRECV=0", 500, true);
+
     if (!configureP2P()) {
         isLoggerVerbose = (RAK_TRACE_ALL_LINES != 0);
         return false;
