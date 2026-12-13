@@ -57,14 +57,22 @@ bool SetupMenu::checkBootRequest(const JoystickSettings& current, bool fromNvs) 
     while (true) {
         joystick.update();
         bool pressed = joystick.isAtomScreenPressed();
-        if (joystick.isAtomScreenHeld(HOLD_MS)) {
-            Logger::log("⚙️  Bouton A maintenu : ouverture du menu de configuration");
-            return true;
+#if JOYSTICK_HW == 2
+        // Core2 : le bouton SETUP dessiné à l'écran (zone gauche, bas de l'écran) vaut
+        // le bouton A, comme sur la bouée et la station sol
+        {
+            auto t = M5.Touch.getDetail();
+            if (t.isPressed() && t.x < 107 && t.y >= 195 && t.y < 240) pressed = true;
         }
+#endif
 
         int percent = 0;
         if (pressed) {
             if (pressStart == 0) pressStart = millis();
+            if (millis() - pressStart >= HOLD_MS) {
+                Logger::log("⚙️  Bouton A maintenu : ouverture du menu de configuration");
+                return true;
+            }
             percent = (int)((millis() - pressStart) * 100 / HOLD_MS);
             if (percent > 100) percent = 100;
         } else {
@@ -238,7 +246,7 @@ void SetupMenu::formatItem(EntryId id, SetupMenuItem& item) const {
             break;
         case ENTRY_BAND:
             snprintf(item.label, sizeof(item.label), "LoRa band");
-            snprintf(item.value, sizeof(item.value), "%s", p ? p->name : "?");
+            loRaBandMenuName(draft.loraBand, item.value, sizeof(item.value));   // "868 MHz - EU"
             snprintf(item.detail, sizeof(item.detail), "%s module",
                      loRaBandModule(draft.loraBand) == LORA_MODULE_RAK3172 ? "RAK3172" : "E220");
             break;

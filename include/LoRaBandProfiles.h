@@ -91,6 +91,7 @@ struct LoRaBandProfile {
     const float* channelsMHz;    ///< fréquence de chaque canal channelMin..channelMax, ou nullptr = baseMHz + canal * stepMHz
     uint16_t    bwKHz;           ///< largeur de bande LoRa du RAK3172 (125/250/500) ; 0 pour un E220 (débit LORA_AIR_RATE)
     const char* label;           ///< libellé très court ("868") pour les résumés et les petits écrans
+    const char* region;          ///< zone d'usage ("EU") affichée dans les menus : « 868 MHz - EU »
 };
 
 static const LoRaPowerStep LORA_POWERS_920[] = { {13, 0b00}, {12, 0b01}, {7, 0b10}, {0, 0b11} };
@@ -107,15 +108,15 @@ static const float LORA_CHANNELS_868[] = { 868.1f, 868.3f, 868.5f, 869.525f };
 /// Table indexée par code de bande
 static const LoRaBandProfile LORA_BAND_PROFILES[LORA_BAND_COUNT] = {
     // 920 MHz JP : 920,6 + 0,2 x canal ; canal 0 en service
-    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13, LORA_MODULE_E220, nullptr, 0, "920" },
+    { "920 MHz", 920.6f,   0.2f, 0, 37,  0, LORA_POWERS_920, 4, 13, LORA_MODULE_E220, nullptr, 0, "920", "JP" },
     // 433 MHz : 410,125 + 1 x canal ; ISM europeenne = canaux 23 et 24
-    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22, LORA_MODULE_E220, nullptr, 0, "433" },
+    { "433 MHz", 410.125f, 1.0f, 23, 24, 24, LORA_POWERS_433, 4, 22, LORA_MODULE_E220, nullptr, 0, "433", "EU" },
     // 868 MHz EU : table de canaux, canal 3 = 869,525 MHz (g3, 10 %), 22 dBm, BW250
-    { "868 MHz", 0.0f,     0.0f, 0, 3,   3, LORA_POWERS_868, 4, 22, LORA_MODULE_RAK3172, LORA_CHANNELS_868, 250, "868" },
+    { "868 MHz", 0.0f,     0.0f, 0, 3,   3, LORA_POWERS_868, 4, 22, LORA_MODULE_RAK3172, LORA_CHANNELS_868, 250, "868", "EU" },
     // 915 MHz US : 903,0 + 1,6 x canal (903,0 a 914,2 MHz), 22 dBm, BW500
-    { "915 MHz", 903.0f,   1.6f, 0, 7,   0, LORA_POWERS_915, 4, 22, LORA_MODULE_RAK3172, nullptr, 500, "915" },
+    { "915 MHz", 903.0f,   1.6f, 0, 7,   0, LORA_POWERS_915, 4, 22, LORA_MODULE_RAK3172, nullptr, 500, "915", "US" },
     // 923 MHz AS923-1 : 923,2 + 0,2 x canal (923,2 a 924,6 MHz), 14 dBm, BW125
-    { "923 MHz", 923.2f,   0.2f, 0, 7,   0, LORA_POWERS_923, 4, 14, LORA_MODULE_RAK3172, nullptr, 125, "923" },
+    { "923 MHz", 923.2f,   0.2f, 0, 7,   0, LORA_POWERS_923, 4, 14, LORA_MODULE_RAK3172, nullptr, 125, "923", "AS" },
 };
 
 /// Profil d'une bande, ou nullptr si le code est inconnu
@@ -144,6 +145,19 @@ inline uint8_t loRaBandModule(uint8_t bandCode) {
 inline const char* loRaBandLabel(uint8_t bandCode) {
     const LoRaBandProfile* p = loRaBandProfile(bandCode);
     return p ? p->label : "?";
+}
+
+/// Libellé de menu d'une bande avec sa zone d'usage ("868 MHz - EU") ; "?" si le code est inconnu
+/// Zones : JP Japon (E220 JP), EU Europe, US Amériques (FCC), AS Asie / Océanie (AS923)
+inline void loRaBandMenuName(uint8_t bandCode, char* buf, size_t size) {
+    if (!buf || size == 0) return;
+    const LoRaBandProfile* p = loRaBandProfile(bandCode);
+    const char* parts[3] = { p ? p->name : "?", p ? " - " : "", p ? p->region : "" };
+    // Concaténation sans snprintf : en-tête pur, sans <stdio.h>
+    size_t n = 0;
+    for (const char* part : parts)
+        for (const char* c = part; *c && n + 1 < size; c++) buf[n++] = *c;
+    buf[n] = '\0';
 }
 
 /// Largeur de bande LoRa (kHz) d'une bande RAK3172 ; 250 par défaut

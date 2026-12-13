@@ -91,7 +91,7 @@ public:
      */
     JoystickSettings run(const JoystickSettings& current, bool& saved);
 
-    static const uint32_t BOOT_WINDOW_MS = 2000;   ///< affichage de la configuration au démarrage
+    static const uint32_t BOOT_WINDOW_MS = 7000;   ///< affichage de la configuration au démarrage (7 s, comme la bouée et la station sol)
     static const uint32_t HOLD_MS        = 2000;   ///< maintien du bouton A pour ouvrir le menu
     static const uint32_t IDLE_TIMEOUT_MS = 60000; ///< sans action : démarrage sans enregistrer
 

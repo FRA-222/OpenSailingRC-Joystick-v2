@@ -60,7 +60,8 @@ Le même firmware doit offrir ce menu sur les deux matériels :
 - Pas d'entrée en cours de fonctionnement : le bouton A sélectionne déjà la bouée suivante à
   chaque appui, et un appui long le déclencherait aussi. Entrer au démarrage évite aussi de
   modifier la radio pendant qu'on pilote une bouée.
-- À chaque démarrage normal, la configuration en service s'affiche 2 s, par exemple
+- À chaque démarrage normal, la configuration en service s'affiche 7 s (comme sur la bouée et la
+  station sol ; 2 s jusqu'au 13/12/2026), par exemple
   `LoRa 433 · ch 24 · 22 dBm`, pour qu'un réglage inattendu se voie tout de suite.
 
 ## 5. Navigation, commune aux deux matériels

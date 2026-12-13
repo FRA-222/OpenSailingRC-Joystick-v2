@@ -890,16 +890,28 @@ void DisplayManager::drawSetupBoot(const JoystickSettings& s, bool fromNvs, uint
             M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
             M5.Display.drawString("(default settings)", cx, 180);
         }
-        M5.Display.setTextColor(TFT_YELLOW, TFT_BLACK);
-        M5.Display.drawString("Hold A for setup", cx, 204);
+
+        // Invite : bouton gauche SETUP et barre de maintien vide, comme sur la bouée et la
+        // station sol (mêmes positions : bouton 3,195 100x42 ; barre 115,222 195x10)
+        M5.Display.fillRect(3, 195, 100, 42, M5.Display.color565(40, 40, 40));
+        M5.Display.drawRect(3, 195, 100, 42, TFT_WHITE);
+        M5.Display.setFont(&fonts::Font0);
+        M5.Display.setTextSize(2);
+        M5.Display.setTextColor(TFT_WHITE);
+        M5.Display.drawString("SETUP", 3 + 50, 195 + 21);
+        M5.Display.setTextSize(1);
+        M5.Display.setTextDatum(ML_DATUM);
+        M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+        M5.Display.drawString("Hold 2 s to configure", 115, 210);
+        M5.Display.setTextDatum(MC_DATUM);
     }
 
-    // Barre de progression du maintien
-    const int16_t bx = 60, by = 222, bw = 200, bh = 10;
-    M5.Display.fillRect(bx, by, bw, bh, TFT_BLACK);
+    // Barre de progression du maintien : contour blanc, remplissage vert
+    const int16_t bx = 115, by = 222, bw = 195, bh = 10;
+    M5.Display.drawRect(bx, by, bw, bh, TFT_WHITE);
+    M5.Display.fillRect(bx + 1, by + 1, bw - 2, bh - 2, TFT_BLACK);
     if (holdPercent > 0) {
-        M5.Display.drawRect(bx, by, bw, bh, TFT_YELLOW);
-        M5.Display.fillRect(bx + 1, by + 1, (int16_t)((bw - 2) * holdPercent / 100), bh - 2, TFT_YELLOW);
+        M5.Display.fillRect(bx + 1, by + 1, (int16_t)((bw - 2) * holdPercent / 100), bh - 2, TFT_GREEN);
     }
 }
 
