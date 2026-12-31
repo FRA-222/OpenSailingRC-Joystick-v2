@@ -64,17 +64,17 @@ Le E220 conserve sa configuration **dans sa propre mémoire**. Flasher ce binair
 ni le débit air, ni le canal, ni la puissance : il faut les réécrire une fois.
 
 1. Flasher le binaire fusionné à l'adresse **0x0**.
-2. Switch M0/M1 sur **ON**, mettre sous tension. Vérifier dans la trace :
+2. Switch M0/M1 sur **OFF**, mettre sous tension. Vérifier dans la trace :
    `MODULE EN MODE CONFIGURATION` **puis** `Module E220-JP configured successfully!`
 3. **Couper l'alimentation.** Un reset ne suffit pas — le firmware ne coupe jamais
    l'alimentation du module.
-4. Switch M0/M1 sur **OFF**, remettre sous tension. Vérifier :
+4. Switch M0/M1 sur **ON**, remettre sous tension. Vérifier :
    `MODULE EN MODE NORMAL — liaison radio active.`
 5. **Vérifier qu'une commande passe réellement.** C'est la seule preuve que les
    équipements sont au même débit.
 
 À l'étape 4, le message `configuration non ecrite a ce demarrage` est **normal** : avec le
-switch sur OFF l'écriture échoue toujours, et le module utilise ce qui a été écrit à
+switch sur ON l'écriture échoue toujours, et le module utilise ce qui a été écrit à
 l'étape 2.
 
 > Un débit air discordant entre deux équipements coupe la liaison **sans aucun message

@@ -85,29 +85,22 @@ const char* E220Radio::airRateName() const {
 }
 
 int16_t E220Radio::readAmbientNoiseRssi() {
-    // Commande de lecture du RSSI du E220 : C0 C1 C2 C3. Le module repond
-    // C1 <adr> <len> <bruit_ambiant> <rssi_derniere_trame>. Les deux octets de
-    // RSSI sont en complement : valeur_dBm = octet - 256.
+    // Lecture des registres RSSI du E220 : C0 C1 C2 C3 <adresse> <longueur>, ici
+    // 00 02. Le module repond C1 00 02 <bruit_ambiant> <rssi_derniere_trame>. Les
+    // deux octets de RSSI sont en complement : valeur_dBm = octet - 256.
+    // Meme commande que la bouee et la station sol. Sans l'adresse et la longueur
+    // (code d'origine, 4 octets), le module ne repond jamais.
     //
     // rssi_ambient_noise_flag doit etre a RSSI_AMBIENT_NOISE_ENABLE dans la
     // config (c'est le cas, voir begin()) sans quoi le module ne repond pas.
-    //
-    // ⚠️ Cette commande n'est pas confirmee sur la datasheet du 400T22S — c'est
-    // le meme registre que le piege documente dans LORA_DUAL_BAND_PLAN.md. La
-    // reponse brute est donc tracee au premier appel : si le format differe,
-    // il est lisible dans le log sans avoir a instrumenter davantage. En cas
-    // d'echec la fonction renvoie LORA_NOISE_UNKNOWN et l'instrument continue
-    // de fonctionner sans le rapport signal/bruit — c'est un bonus, pas un
-    // prerequis.
+    noiseReplySeen = false;
     while (serial->available()) serial->read();  // partir d'un tampon propre
 
-    serial->write(0xC0);
-    serial->write(0xC1);
-    serial->write(0xC2);
-    serial->write(0xC3);
+    static const uint8_t request[6] = {0xC0, 0xC1, 0xC2, 0xC3, 0x00, 0x02};
+    serial->write(request, sizeof(request));
     serial->flush();
 
-    uint8_t resp[8];
+    uint8_t resp[5];
     uint8_t len = 0;
     uint32_t deadline = millis() + 150;
     while (millis() < deadline && len < sizeof(resp)) {
@@ -115,26 +108,28 @@ int16_t E220Radio::readAmbientNoiseRssi() {
     }
 
     if (len == 0) {
-        Logger::log("   ⚠️  Bruit ambiant : aucune reponse du module (commande C0C1C2C3)");
+        Logger::log("   ⚠️  Bruit ambiant : aucune reponse du module (commande C0C1C2C30002)");
         return LORA_NOISE_UNKNOWN;
     }
 
     String hex = "";
     for (uint8_t i = 0; i < len; i++) {
+        // Présence du module : l'en-tête suffit, même si la valeur est inexploitable
+        if (resp[i] == 0xC1) noiseReplySeen = true;
         if (resp[i] < 0x10) hex += "0";
         hex += String(resp[i], HEX);
         hex += " ";
     }
     Logger::logf("   📻 Bruit ambiant, reponse brute (%u o) : %s", len, hex.c_str());
 
-    // L'avant-dernier octet utile est le bruit ambiant. On exige l'en-tete C1
-    // pour ne pas interpreter une trame de donnees comme une reponse.
-    if (resp[0] != 0xC1 || len < 4) {
+    // On exige l'en-tete complet pour ne pas interpreter une trame de donnees
+    // comme une reponse.
+    if (len < sizeof(resp) || resp[0] != 0xC1 || resp[1] != 0x00 || resp[2] != 0x02) {
         Logger::log("   ⚠️  Bruit ambiant : format de reponse inattendu, valeur ignoree");
         return LORA_NOISE_UNKNOWN;
     }
 
-    int16_t noise = (int16_t)resp[len - 2] - 256;
+    int16_t noise = (int16_t)resp[3] - 256;
     if (noise > -20 || noise < -140) {
         Logger::logf("   ⚠️  Bruit ambiant hors plage (%d dBm), valeur ignoree", (int)noise);
         return LORA_NOISE_UNKNOWN;
@@ -355,8 +350,8 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
     Logger::log("⚙️  LoRa mode will be determined by the M0/M1 switch position.");
     Logger::log("");
     Logger::log("INFO: M0/M1 controlled by HARDWARE SWITCH on module");
-    Logger::log("  -> Switch ON = configuration mode");
-    Logger::log("  -> Switch OFF = normal mode");
+    Logger::log("  -> Switch OFF = configuration mode");
+    Logger::log("  -> Switch ON = normal mode");
     Logger::log("");
 
 #ifdef LORA_USE_SOFTWARE_M0M1
@@ -367,9 +362,9 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
 #else
     Logger::log("ℹ️  LoRa: M0/M1 contrôlés par SWITCH sur le module");
 #ifdef LORA_MODE_CONFIGURATION
-    Logger::log("   → Assurez-vous que le switch est sur ON (config)");
+    Logger::log("   → Assurez-vous que le switch est sur OFF (config)");
 #else
-    Logger::log("   → Assurez-vous que le switch est sur OFF (normal)");
+    Logger::log("   → Assurez-vous que le switch est sur ON (normal)");
 #endif
     delay(500);
 #endif
@@ -424,7 +419,7 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
         Logger::log("     puis redemarrer. Un simple reset ne suffit pas — le firmware ne");
         Logger::log("     coupe jamais l'alimentation du module.");
     } else {
-        Logger::log("ℹ️  Pas de réponse immédiate au test UART (possible si switch OFF)");
+        Logger::log("ℹ️  Pas de réponse immédiate au test UART (possible si switch ON)");
         // Aucune reponse = mode normal : en P2P transparent, les octets ecrits
         // sur l'UART partent par radio et rien ne revient. C'est l'etat
         // d'exploitation.
@@ -475,13 +470,13 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
                  (int)cfg.powerDbm);
     Logger::log("");
 
-    Logger::log("⏳ LoRa: Sending configuration to module (will succeed only if switch ON)...");
+    Logger::log("⏳ LoRa: Sending configuration to module (will succeed only if switch OFF)...");
     int result = lora.InitLoRaSetting(loraConfig);
 
     if (result == 0) {
         Logger::log("# LoRa: Module E220-JP configured successfully!");
         Logger::log("");
-        Logger::log("ℹ️  IMPORTANT: Pour les prochains démarrages, mettez le switch M0/M1 sur OFF.");
+        Logger::log("ℹ️  IMPORTANT: Pour les prochains démarrages, mettez le switch M0/M1 sur ON.");
         Logger::log("");
 
 #ifdef LORA_USE_SOFTWARE_M0M1
@@ -493,7 +488,7 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
 #endif
 
     } else {
-        Logger::log("📡 LoRa: Configuration command failed (assume switch OFF - normal mode).");
+        Logger::log("📡 LoRa: Configuration command failed (assume switch ON - normal mode).");
         Logger::log(String("   Result code: ") + String(result));
         Logger::log("");
         Logger::log("   Using existing module configuration for normal operation.");
@@ -504,7 +499,7 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
     }
 
     // Bascule de l'UART hote au debit du mode normal. Si la configuration
-    // vient d'etre ecrite (switch ON), le module reste a 9600 jusqu'au
+    // vient d'etre ecrite (switch OFF), le module reste a 9600 jusqu'au
     // redemarrage — rien ne lui est plus envoye d'ici la.
     serial->updateBaudRate(LORA_UART_BAUD);
     Logger::logf("✓ LoRa: UART hote a %d bauds (mode normal)", LORA_UART_BAUD);
@@ -522,18 +517,18 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
     // (GATEWAY_DESIGN.md § A.8).
     // Le module n'est en mode NORMAL que si l'ecriture de configuration a
     // ECHOUE : InitLoRaSetting() ne reussit qu'en mode configuration. Un succes
-    // signifie donc switch sur ON, et il ne faut alors surtout pas envoyer la
+    // signifie donc switch sur OFF, et il ne faut alors surtout pas envoyer la
     // sequence de lecture du bruit — voir readAmbientNoiseRssi().
     const bool moduleEnModeConfig = (result == 0);
     configApplied = moduleEnModeConfig;
 
     if (!configApplied) {
-        // Constat factuel, pas une alerte : avec le switch sur OFF l'ecriture
+        // Constat factuel, pas une alerte : avec le switch sur ON l'ecriture
         // echoue TOUJOURS, c'est le cas nominal. Un avertissement qui se
         // declenche a chaque demarrage devient invisible ; on se contente donc
         // de dire ce qui est, et ou regarder si la liaison ne passe pas.
-        Logger::log("ℹ️  LoRa: configuration non ecrite a ce demarrage (switch M0/M1 sur OFF).");
-        Logger::log("   Le module utilise celle memorisee lors du dernier demarrage switch ON.");
+        Logger::log("ℹ️  LoRa: configuration non ecrite a ce demarrage (switch M0/M1 sur ON).");
+        Logger::log("   Le module utilise celle memorisee lors du dernier demarrage switch OFF.");
         Logger::log("   Les valeurs ci-dessus sont celles DEMANDEES par le firmware.");
         Logger::log("   Liaison muette ? verifier ce point en premier (GATEWAY_DESIGN §5.1).");
         Logger::log("");
@@ -542,11 +537,26 @@ bool E220Radio::begin(const LoRaRadioConfig& config) {
     if (moduleEnModeConfig) {
         Logger::log("ℹ️  LoRa: module en mode CONFIGURATION — mesure de bruit reportee.");
         Logger::log("   La configuration vient d'etre ecrite, dont le bit de bruit ambiant.");
-        Logger::log("   ➜ Mettre le switch M0/M1 sur OFF et REDEMARRER : c'est au demarrage");
+        Logger::log("   ➜ Mettre le switch M0/M1 sur ON et REDEMARRER : c'est au demarrage");
         Logger::log("     suivant que le plancher de bruit sera mesure.");
         noiseFloor = LORA_NOISE_UNKNOWN;
     } else {
-        noiseFloor = readAmbientNoiseRssi();
+        // Cette lecture est aussi le seul moyen de savoir, en mode normal, si le
+        // module est là : l'UART est muet sinon. Un module absent ou muet fait
+        // échouer begin(), et main.cpp affiche l'erreur.
+        bool responding = false;
+        for (uint8_t i = 0; i < BOOT_PROBES && noiseFloor == LORA_NOISE_UNKNOWN; i++) {
+            if (i > 0) delay(200);
+            noiseFloor = readAmbientNoiseRssi();
+            responding = responding || noiseReplySeen;
+        }
+        if (!responding) {
+            Logger::logf("✗ LoRa: aucune reponse du E220 (%u lectures).", (unsigned)BOOT_PROBES);
+            Logger::log("   Verifier : module branche, cable Grove, et bande du menu (433/920 = E220).");
+            Logger::log("   Module neuf ou jamais regle a 115200 bauds : demarrer une fois switch");
+            Logger::log("   M0/M1 sur OFF, couper l'alimentation, puis redemarrer switch sur ON.");
+            return false;
+        }
     }
 
     if (noiseFloor != LORA_NOISE_UNKNOWN) {

@@ -30,8 +30,9 @@
 //
 // IMPORTANT: M0/M1 pins sur le module M5Stack LoRa E220-JP
 // sont contrôlées par un SWITCH sur le module:
-// - Pour CONFIG: Switch sur ON (M0=HIGH, M1=HIGH)
-// - Pour NORMAL: Switch sur OFF (M0=LOW, M1=LOW)
+// (positions telles que marquées sur le module)
+// - Pour CONFIG: Switch sur OFF (M0=HIGH, M1=HIGH)
+// - Pour NORMAL: Switch sur ON (M0=LOW, M1=LOW)
 //
 // CONFIGURATION DU MODE DE DÉMARRAGE
 // Décommentez UNE SEULE des deux lignes suivantes:
@@ -71,7 +72,7 @@
 // UART hôte <-> module en mode normal (GATEWAY_DESIGN.md §5.1 point 2). Le mode
 // configuration reste à CONFIG_MODE_BAUD (9600, imposé par le module). Identique
 // bouée / joystick / passerelle : un module encore à 9600 dans son registre
-// reste muet — refaire un démarrage switch M0/M1 ON après ce changement.
+// reste muet — refaire un démarrage switch M0/M1 OFF après ce changement.
 #define LORA_UART_BAUD 115200
 
 /**
@@ -100,7 +101,7 @@ public:
      * @brief La configuration a-t-elle été réellement écrite dans le module ?
      *
      * `InitLoRaSetting()` ne réussit qu'en mode configuration (switch M0/M1 sur
-     * ON). Sur un démarrage normal elle échoue, et le module **conserve la
+     * OFF). Sur un démarrage normal elle échoue, et le module **conserve la
      * configuration qu'il avait en mémoire** — qui peut différer de celle que
      * le firmware vient d'afficher. Un débit air discordant coupe alors la
      * liaison sans le moindre message d'erreur (GATEWAY_DESIGN.md §5.1).
@@ -116,6 +117,11 @@ private:
     LoRaConfigItem_t loraConfig;      ///< LoRa configuration structure
     bool configApplied = false;
     int16_t noiseFloor = LORA_NOISE_UNKNOWN;
+    bool noiseReplySeen = false;      ///< La dernière lecture du bruit a reçu une réponse (en-tête C1)
+
+    /// Lectures du bruit tentées au démarrage avant de déclarer le E220 absent : une
+    /// seule peut échouer si une trame arrive au même moment
+    static const uint8_t BOOT_PROBES = 3;
 
     float frequencyMHz() const;
 
@@ -149,14 +155,14 @@ private:
      * passe. On écrit 0b010 en 433, qui donne 8N1 + 2.4 kbps, soit la même
      * modulation physique SF9/BW125 que le 920.
      *
-     * Note de récupération : en mode configuration (switch M0/M1 sur ON) le
+     * Note de récupération : en mode configuration (switch M0/M1 sur OFF) le
      * module force son UART à 9600 8N1, un module déjà mal configuré reste donc
      * reprogrammable.
      */
     uint8_t airDataRateRegister() const;
 
     /**
-     * @brief Lit le RSSI de bruit ambiant du module (commande C0 C1 C2 C3)
+     * @brief Lit le RSSI de bruit ambiant du module (commande C0 C1 C2 C3 00 02)
      *
      * Seule grandeur du E220 qui approche le SNR : le bruit ambiant permet de
      * calculer un rapport signal/bruit ≈ RSSI_paquet − RSSI_bruit, là où la

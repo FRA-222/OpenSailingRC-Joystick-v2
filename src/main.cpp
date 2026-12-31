@@ -107,6 +107,20 @@ void loraRxTask(void* parameter) {
     }
 }
 
+/**
+ * @brief Erreur de communication sans issue : message à l'écran, puis arrêt
+ *
+ * Sans lui, l'écran restait figé sur celui des réglages. Un redémarrage est
+ * nécessaire (bouton A maintenu pour changer la bande ou la liaison).
+ * @param message 21 caractères au plus (écran 128 px du v1)
+ */
+static void haltWithError(const char* message) {
+    display->displayError(message);
+    while (true) {
+        delay(1000);
+    }
+}
+
 // ============================================================================
 // SETUP
 // ============================================================================
@@ -186,9 +200,7 @@ void setup() {
         Logger::log("2. Initialisation ESP-NOW...");
         if (!espNow.begin()) {
             Logger::log("   -> ERREUR CRITIQUE: Echec initialisation ESP-NOW");
-            while (1) {
-                delay(1000);
-            }
+            haltWithError("WIFI init failed");
         } else {
             Logger::log("   -> ESP-NOW: OK");
         }
@@ -196,9 +208,7 @@ void setup() {
         Logger::logf("2. Initialisation %s...", CommunicationConfig::getModeName());
         if (!lora.begin()) {
             Logger::log("   -> ERREUR CRITIQUE: Echec initialisation LoRa");
-            while (1) {
-                delay(1000);
-            }
+            haltWithError("LoRa init failed");
         } else {
             Logger::logf("   -> %s: OK (canal %d, %.3f MHz, %d dBm)",
                          CommunicationConfig::getModeName(),

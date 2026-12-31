@@ -483,7 +483,7 @@ void DisplayManager::drawNavigationState(const BuoyState& state, bool force) {
     String generalModeName = buoyMgr.getGeneralModeName(state.generalMode);
     drawTextField(cache.generalMode, generalModeName.c_str(),
                   getGeneralModeColor(state.generalMode),
-                  &fonts::Font4, 1, TC_DATUM, SCR_W / 2, MODE_Y + 1, 200, force);
+                  &fonts::Font4, 1, TC_DATUM, SCR_W / 2, MODE_Y + 1, 240, force);
 
     // Mode de navigation : élément le plus important de l'écran, donc plus gros
     // que le mode général, mais sans écraser complètement ce dernier.

@@ -44,10 +44,10 @@ constante.
 
 Le module E220 mémorise sa configuration radio. Après un changement de bande :
 
-1. Placer le switch M0/M1 du module sur **ON** (mode configuration) et démarrer le joystick.
+1. Placer le switch M0/M1 du module sur **OFF** (mode configuration) et démarrer le joystick.
 2. Vérifier dans les traces le canal et la fréquence attendus, ainsi que la confirmation de
    configuration du module.
-3. Repasser le switch sur **OFF** et redémarrer. Un module laissé en mode configuration
+3. Repasser le switch sur **ON** et redémarrer. Un module laissé en mode configuration
    n'émet pas.
 
 En mode configuration, le module force son UART à 9600 8N1 quelle que soit sa configuration

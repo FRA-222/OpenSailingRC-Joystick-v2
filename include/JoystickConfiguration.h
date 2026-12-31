@@ -74,7 +74,7 @@ constexpr tJoystickHardware JOYSTICK_HARDWARE = (tJoystickHardware)JOYSTICK_HW;
 // ============================================================================
 // VERSION FIRMWARE
 // ============================================================================
-constexpr const char* JOYSTICK_FIRMWARE_VERSION = "1.3.0";
+constexpr const char* JOYSTICK_FIRMWARE_VERSION = "1.3.1";
 
 // ============================================================================
 // COMMUNICATION
@@ -131,7 +131,7 @@ public:
     /** @brief "v1 AtomS3" / "v2 Core2" */
     static const char* hardwareName();
 
-    /** @brief Nom court pour l'écran de démarrage : "Joystick v1" / "Joystick v2" */
+    /** @brief Nom court pour l'écran de démarrage : "Controller V1" / "Joystick v2" */
     static const char* productName();
 
     /** @brief Rappel de câblage affiché quand l'initialisation des entrées échoue */
