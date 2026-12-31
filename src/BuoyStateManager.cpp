@@ -164,7 +164,7 @@ String BuoyStateManager::getNavModeName(tEtatsNav mode) {
         case NAV_TARGET:
             return "TARGET";
         default:
-            return "INCONNU";
+            return "UNKNOWN";
     }
 }
 

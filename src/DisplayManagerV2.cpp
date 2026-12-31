@@ -116,7 +116,7 @@ bool DisplayManager::begin() {
     M5.Display.drawString(String(JoystickConfiguration::productName()) + "  -  Core2", cx, 120);
     M5.Display.setFont(&fonts::Font0);
     M5.Display.drawString("v" + firmwareVersion, cx, 150);
-    M5.Display.drawString("Demarrage...", cx, 175);
+    M5.Display.drawString("Starting...", cx, 175);
 
     delay(1500);
     M5.Display.fillScreen(TFT_BLACK);
@@ -233,7 +233,7 @@ void DisplayManager::drawStaticLayout() {
     // Libellés des consignes
     M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     M5.Display.drawString("DIST", COL_1, CMD_Y + 2);
-    M5.Display.drawString("CAP",  COL_2, CMD_Y + 2);
+    M5.Display.drawString("HDG",  COL_2, CMD_Y + 2);
     M5.Display.drawString("THR",  COL_3, CMD_Y + 2);
 
     // Contour de l'icône batterie (le remplissage est mis à jour avec la valeur)
@@ -713,7 +713,7 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
     M5.Display.setTextDatum(TC_DATUM);
     M5.Display.setFont(&fonts::Font4);
     M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
-    M5.Display.drawString("Diagnostic Hardware", W / 2, PAD);
+    M5.Display.drawString("Hardware check", W / 2, PAD);
 
     // ── Ligne I2C bus ─────────────────────────────────────────────────────────
     char buf[64];
@@ -782,8 +782,8 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
         y += ROW_H;
     };
 
-    drawRow("Joystick G",  d.joystickLeftFound,  d.joystickLeftAddr,  d.joystickLeftAddrScanned,  false, 0, 0);
-    drawRow("Joystick D",  d.joystickRightFound, d.joystickRightAddr, d.joystickRightAddrScanned, false, 0, 0);
+    drawRow("Joystick L",  d.joystickLeftFound,  d.joystickLeftAddr,  d.joystickLeftAddrScanned,  false, 0, 0);
+    drawRow("Joystick R",  d.joystickRightFound, d.joystickRightAddr, d.joystickRightAddrScanned, false, 0, 0);
     drawRow("ByteButton",  d.byteButtonFound,    d.byteButtonAddr,    d.byteButtonAddrScanned,    false, 0, 0);
     drawRow("Dual Button", d.dualBtn1Reachable && d.dualBtn2Reachable,
             0, 0, true, d.dualBtn1Gpio, d.dualBtn2Gpio);
@@ -793,11 +793,11 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
     M5.Display.setTextDatum(TL_DATUM);
     M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     if (d.scannedCount == 0) {
-        snprintf(buf, sizeof(buf), "Scan bus: aucun module detecte");
+        snprintf(buf, sizeof(buf), "Bus scan: no module found");
     } else if (d.scannedCount == 1) {
-        snprintf(buf, sizeof(buf), "Scan bus: %02X", d.scannedAddrs[0]);
+        snprintf(buf, sizeof(buf), "Bus scan: %02X", d.scannedAddrs[0]);
     } else {
-        snprintf(buf, sizeof(buf), "Scan bus: %02X,%02X", d.scannedAddrs[0], d.scannedAddrs[1]);
+        snprintf(buf, sizeof(buf), "Bus scan: %02X,%02X", d.scannedAddrs[0], d.scannedAddrs[1]);
     }
     M5.Display.drawString(buf, PAD, y - 8);
 
@@ -811,13 +811,13 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
         M5.Display.setFont(&fonts::Font4);
         M5.Display.setTextColor(TFT_BLACK, TFT_GREEN);
         M5.Display.setTextDatum(MC_DATUM);
-        M5.Display.drawString("SYSTEME PRET", W / 2, y + 15);
+        M5.Display.drawString("SYSTEM READY", W / 2, y + 15);
     } else {
         M5.Display.fillRoundRect(PAD, y, W - PAD * 2, 30, 6, TFT_ORANGE);
         M5.Display.setFont(&fonts::Font4);
         M5.Display.setTextColor(TFT_BLACK, TFT_ORANGE);
         M5.Display.setTextDatum(MC_DATUM);
-        M5.Display.drawString("VERIFIER MODULES", W / 2, y + 15);
+        M5.Display.drawString("CHECK MODULES", W / 2, y + 15);
     }
 
     // ── Attente durée ou appui BtnA ───────────────────────────────────────────
@@ -827,7 +827,7 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
         M5.Display.setFont(&fonts::Font0);
         M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
         M5.Display.setTextDatum(BC_DATUM);
-        M5.Display.drawString("Appuyer sur A pour continuer", W / 2, H - 4);
+        M5.Display.drawString("Press A to continue", W / 2, H - 4);
         while (true) {
             M5.update();
             if (M5.BtnA.wasPressed()) break;

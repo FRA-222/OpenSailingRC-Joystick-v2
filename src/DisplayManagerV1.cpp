@@ -610,7 +610,7 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
     M5.Display.setTextDatum(TC_DATUM);
     M5.Display.setFont(&fonts::Font2);
     M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
-    M5.Display.drawString("Diagnostic", 64, 4);
+    M5.Display.drawString("Hardware check", 64, 4);
 
     char buf[32];
     M5.Display.setFont(&fonts::Font0);
@@ -633,11 +633,11 @@ void DisplayManager::displayBootDiagnostic(const HardwareDiagResult& d, uint32_t
     if (d.allCriticalOk) {
         M5.Display.fillRoundRect(6, 92, 116, 26, 5, TFT_GREEN);
         M5.Display.setTextColor(TFT_BLACK, TFT_GREEN);
-        M5.Display.drawString("PRET", 64, 105);
+        M5.Display.drawString("READY", 64, 105);
     } else {
         M5.Display.fillRoundRect(6, 92, 116, 26, 5, TFT_ORANGE);
         M5.Display.setTextColor(TFT_BLACK, TFT_ORANGE);
-        M5.Display.drawString("VERIFIER I2C", 64, 105);
+        M5.Display.drawString("CHECK I2C", 64, 105);
     }
 
     if (durationMs > 0) {
