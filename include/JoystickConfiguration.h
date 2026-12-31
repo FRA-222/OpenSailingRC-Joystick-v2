@@ -131,7 +131,7 @@ public:
     /** @brief "v1 AtomS3" / "v2 Core2" */
     static const char* hardwareName();
 
-    /** @brief Nom court pour l'écran de démarrage : "Controller V1" / "Joystick v2" */
+    /** @brief Nom court pour l'écran de démarrage : "Controller V1" / "Controller V2" */
     static const char* productName();
 
     /** @brief Rappel de câblage affiché quand l'initialisation des entrées échoue */

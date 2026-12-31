@@ -113,7 +113,7 @@ bool DisplayManager::begin() {
     M5.Display.setFont(&fonts::Font4);
     M5.Display.drawString("OpenSailingRC", cx, 80);
     M5.Display.setFont(&fonts::Font2);
-    M5.Display.drawString("Joystick v2  -  Core2", cx, 120);
+    M5.Display.drawString(String(JoystickConfiguration::productName()) + "  -  Core2", cx, 120);
     M5.Display.setFont(&fonts::Font0);
     M5.Display.drawString("v" + firmwareVersion, cx, 150);
     M5.Display.drawString("Demarrage...", cx, 175);

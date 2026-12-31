@@ -22,7 +22,7 @@ const char* JoystickConfiguration::hardwareName() {
 }
 
 const char* JoystickConfiguration::productName() {
-    return isV1() ? "Controller V1" : "Joystick v2";
+    return isV1() ? "Controller V1" : "Controller V2";
 }
 
 const char* JoystickConfiguration::wiringHint() {
